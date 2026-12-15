@@ -1,0 +1,683 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace FernSperre
+{
+    interface IHost
+    {
+        bool Test { get; }
+        bool AgentAvailable { get; }
+        Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeoutMs);
+        void Notify(string text);
+        bool? Locked();
+        /// null = success, otherwise an error message for the phone
+        string Unlock(Cred c);
+        /// action: shutdown | restart | cancel. null = success, otherwise an error message
+        string Power(string action, int delaySec, string comment);
+    }
+
+    /// Network side: minimal HTTP server, pairing, authenticated + encrypted commands.
+    class Core
+    {
+        readonly IHost host;
+        Socket listener;
+        volatile bool running;
+        readonly SemaphoreSlim slots = new SemaphoreSlim(16);
+
+        readonly Dictionary<string, long> nonces = new Dictionary<string, long>();
+        class IpInfo { public int Fails; public long WindowStart; public long BlockedUntil; }
+        readonly Dictionary<string, IpInfo> ips = new Dictionary<string, IpInfo>();
+        int globalFails; long globalWindow; long globalBlockedUntil;
+
+        class Pending { public byte[] PhonePub, PcPub, Z; public string Name; }
+        class Pairing { public string Code; public long Expires; public bool Done; public string DeviceName; public readonly Dictionary<string, Pending> P = new Dictionary<string, Pending>(); }
+        Pairing pairing;
+        readonly object pl = new object();
+        readonly object unlockLock = new object();
+        long lastSave;
+
+        // shutdown / restart scheduled by a phone; Windows waits PowerDelaySec, until then it can be cancelled
+        public const int PowerDelaySec = 30;
+        readonly object powerLock = new object();
+        string powerKind;
+        long powerAt;
+
+        const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols, 5 bit each
+
+        // Requests signed before this start are refused: the replay cache does not survive a restart.
+        readonly long startMs = K.NowMs();
+
+        public Core(IHost h) { host = h; }
+
+        // ------------------------------------------------------------------ server
+        public void Start(IPAddress bind, int port)
+        {
+            listener = new Socket(bind.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            if (bind.AddressFamily == AddressFamily.InterNetworkV6) listener.DualMode = true;
+            listener.ExclusiveAddressUse = true;
+            listener.Bind(new IPEndPoint(bind, port));
+            listener.Listen(32);
+            running = true;
+            new Thread(AcceptLoop) { IsBackground = true, Name = "http" }.Start();
+            Log.W("Lausche auf Port " + port);
+        }
+
+        public void Stop()
+        {
+            running = false;
+            try { listener.Close(); } catch { }
+        }
+
+        static bool AllowedAddress(IPAddress ip, bool test)
+        {
+            if (IPAddress.IsLoopback(ip)) return test;
+            var b = ip.GetAddressBytes();
+            if (b.Length == 4)
+                return b[0] == 10 ||
+                       (b[0] == 172 && (b[1] & 0xF0) == 16) ||
+                       (b[0] == 192 && b[1] == 168) ||
+                       (b[0] == 100 && (b[1] & 0xC0) == 64); // 100.64.0.0/10 = Tailscale
+            // fd7a:115c:a1e0::/48 = Tailscale IPv6
+            return b.Length == 16 && b[0] == 0xfd && b[1] == 0x7a && b[2] == 0x11 && b[3] == 0x5c && b[4] == 0xa1 && b[5] == 0xe0;
+        }
+
+        void AcceptLoop()
+        {
+            while (running)
+            {
+                Socket c;
+                try { c = listener.Accept(); }
+                catch { if (!running) return; Thread.Sleep(100); continue; }
+                IPAddress ip;
+                try
+                {
+                    ip = ((IPEndPoint)c.RemoteEndPoint).Address;
+                    if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+                }
+                catch { Close(c); continue; }
+                if (!AllowedAddress(ip, host.Test) || IsBlocked(ip) || !slots.Wait(0)) { Close(c); continue; }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { Serve(c, ip); GracefulClose(c); }
+                    catch { }
+                    finally { Close(c); slots.Release(); }
+                });
+            }
+        }
+
+        static void Close(Socket c) { try { c.Close(0); } catch { } }
+
+        // Abortive close (RST) can make HTTP clients silently resend a POST. Finish politely instead.
+        static void GracefulClose(Socket c)
+        {
+            try
+            {
+                c.Shutdown(SocketShutdown.Send);
+                c.ReceiveTimeout = 1000;
+                var buf = new byte[256];
+                while (c.Receive(buf) > 0) { }
+                c.Close();
+            }
+            catch { }
+        }
+
+        void Serve(Socket c, IPAddress ip)
+        {
+            c.ReceiveTimeout = 5000;
+            c.SendTimeout = 5000;
+            long deadline = K.NowMs() + 10000;
+            using (var ns = new NetworkStream(c, false))
+            {
+                // headers
+                var head = new MemoryStream();
+                int matched = 0;
+                while (matched < 4)
+                {
+                    if (head.Length > 8192 || K.NowMs() > deadline) return;
+                    int b = ns.ReadByte();
+                    if (b < 0) return;
+                    head.WriteByte((byte)b);
+                    matched = (b == (matched % 2 == 0 ? '\r' : '\n')) ? matched + 1 : (b == '\r' ? 1 : 0);
+                }
+                var lines = Encoding.ASCII.GetString(head.ToArray()).Split(new[] { "\r\n" }, StringSplitOptions.None);
+                var first = lines[0].Split(' ');
+                if (first.Length < 3) return;
+                string method = first[0], path = first[1];
+                int len = 0;
+                foreach (var l in lines.Skip(1))
+                {
+                    int i = l.IndexOf(':');
+                    if (i > 0 && l.Substring(0, i).Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                        if (!int.TryParse(l.Substring(i + 1).Trim(), out len)) return;
+                }
+                if (len < 0 || len > 65536) { Respond(ns, 413, "{}"); return; }
+                var body = new byte[len];
+                int o = 0;
+                while (o < len)
+                {
+                    if (K.NowMs() > deadline) return;
+                    int r = ns.Read(body, o, len - o);
+                    if (r <= 0) return;
+                    o += r;
+                }
+                if (method == "GET" && path.StartsWith("/update/")) { ServeUpdate(ns, c, ip, path.Substring(8)); return; }
+                int code; string resp;
+                Handle(ip, method, path, body, out code, out resp);
+                Respond(ns, code, resp);
+            }
+        }
+
+        static void Respond(Stream s, int code, string body)
+        {
+            var b = Encoding.UTF8.GetBytes(body ?? "{}");
+            string reason = code == 200 ? "OK" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : "Error";
+            var h = Encoding.ASCII.GetBytes("HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: application/json; charset=utf-8\r\n" +
+                                            "Content-Length: " + b.Length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+            s.Write(h, 0, h.Length);
+            s.Write(b, 0, b.Length);
+            s.Flush();
+        }
+
+        // ------------------------------------------------------------------ app update for the phone
+        // FernSperre.exe carries the current APK. The phone learns version, size, SHA-256 and a one-time link
+        // (valid 10 min) over the encrypted channel, downloads the file here and checks hash + signature itself.
+        static byte[] apk;
+        static string apkSha, apkName;
+        static long apkCode;
+        static readonly object apkL = new object();
+        readonly Dictionary<string, long> updTokens = new Dictionary<string, long>();
+
+        static bool LoadApk()
+        {
+            lock (apkL)
+            {
+                if (apk != null) return true;
+                var asm = typeof(Core).Assembly;
+                using (var s = asm.GetManifestResourceStream("FernSperre.apk"))
+                using (var j = asm.GetManifestResourceStream("apk.json"))
+                {
+                    if (s == null || j == null) return false;
+                    var ms = new MemoryStream();
+                    s.CopyTo(ms);
+                    var info = Json.Read(new StreamReader(j, Encoding.UTF8).ReadToEnd());
+                    apkCode = info.Long("code") ?? 0;
+                    apkName = info.Str("name") ?? "?";
+                    apk = ms.ToArray();
+                    apkSha = Crypto.Hex(Crypto.Sha256(apk));
+                }
+                return true;
+            }
+        }
+
+        Dictionary<string, object> UpdateInfo(Device dev, Dictionary<string, object> req, IPAddress ip)
+        {
+            if (!LoadApk()) return Json.Ok("code", 0);
+            if (req.Bool("download") != true)
+                return Json.Ok("code", apkCode, "name", apkName, "size", apk.Length, "sha256", apkSha);
+            string tok = Crypto.Hex(Crypto.Rand(16));
+            long now = K.NowMs();
+            lock (updTokens)
+            {
+                foreach (var k in updTokens.Where(x => x.Value < now).Select(x => x.Key).ToList()) updTokens.Remove(k);
+                if (updTokens.Count >= 20) updTokens.Clear();
+                updTokens[tok] = now + 10 * 60000;
+            }
+            Log.W(dev.Name + " (" + ip + "): lädt App-Update " + apkName);
+            return Json.Ok("code", apkCode, "name", apkName, "size", apk.Length, "sha256", apkSha, "token", tok);
+        }
+
+        void ServeUpdate(Stream ns, Socket c, IPAddress ip, string tok)
+        {
+            bool ok = false;
+            if (Regex.IsMatch(tok, "^[0-9a-f]{32}$"))
+                lock (updTokens) { long exp; ok = updTokens.TryGetValue(tok, out exp) && exp > K.NowMs(); }
+            if (!ok || !LoadApk()) { Fail(ip, "ungültiger Update-Link"); Respond(ns, 404, "{}"); return; }
+            c.SendTimeout = 20000;
+            var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Length: " +
+                                            apk.Length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+            ns.Write(h, 0, h.Length);
+            long end = K.NowMs() + 180000;
+            for (int o = 0; o < apk.Length; o += 65536)
+            {
+                if (K.NowMs() > end) return;
+                ns.Write(apk, o, Math.Min(65536, apk.Length - o));
+            }
+            ns.Flush();
+        }
+
+        // ------------------------------------------------------------------ brute force protection
+        bool IsBlocked(IPAddress ip)
+        {
+            long now = K.NowMs();
+            lock (ips)
+            {
+                if (now < globalBlockedUntil) return true;
+                IpInfo i;
+                return ips.TryGetValue(ip.ToString(), out i) && now < i.BlockedUntil;
+            }
+        }
+
+        void Fail(IPAddress ip, string why)
+        {
+            long now = K.NowMs();
+            lock (ips)
+            {
+                IpInfo i;
+                if (!ips.TryGetValue(ip.ToString(), out i)) ips[ip.ToString()] = i = new IpInfo { WindowStart = now };
+                if (now - i.WindowStart > 10 * 60000) { i.WindowStart = now; i.Fails = 0; }
+                i.Fails++;
+                if (i.Fails >= 5)
+                {
+                    i.BlockedUntil = now + 30 * 60000;
+                    Log.W("Gesperrt für 30 min: " + ip + " (zu viele Fehlversuche)");
+                    host.Notify("Warnung: wiederholte falsche Zugriffe von " + ip + " – Adresse für 30 Minuten gesperrt.");
+                }
+                // across all addresses: 30 failures in 10 min shut the door for everyone for 15 min
+                if (now - globalWindow > 10 * 60000) { globalWindow = now; globalFails = 0; }
+                if (++globalFails >= 30)
+                {
+                    globalBlockedUntil = now + 15 * 60000;
+                    Log.W("Alle Zugriffe für 15 min gesperrt (viele Fehlversuche)");
+                }
+            }
+            Log.W("Abgewiesen: " + ip + " – " + why);
+        }
+
+        void Success(IPAddress ip)
+        {
+            lock (ips) ips.Remove(ip.ToString());
+        }
+
+        // ------------------------------------------------------------------ routing
+        void Handle(IPAddress ip, string method, string path, byte[] body, out int code, out string resp)
+        {
+            code = 404; resp = "{}";
+            if (method != "POST") return;
+            try
+            {
+                Dictionary<string, object> r;
+                try { r = Json.Read(Encoding.UTF8.GetString(body)); }
+                catch { Fail(ip, "kaputte Anfrage"); code = 400; return; }
+                switch (path)
+                {
+                    case "/api": Api(ip, r, out code, out resp); break;
+                    case "/pair": Pair(ip, r, out code, out resp); break;
+                    case "/pair/confirm": PairConfirm(ip, r, out code, out resp); break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.W("Fehler bei Anfrage von " + ip + ": " + ex.Message);
+                code = 500; resp = "{}";
+            }
+        }
+
+        // ------------------------------------------------------------------ pairing
+        public string StartPairing()
+        {
+            var rnd = Crypto.Rand(16);
+            var code = new string(rnd.Select(b => Alphabet[b & 31]).ToArray()); // 80 bit
+            lock (pl) pairing = new Pairing { Code = code, Expires = K.NowMs() + 180000 };
+            Log.W("Kopplung gestartet (3 Minuten offen)");
+            return code;
+        }
+
+        public void CancelPairing()
+        {
+            lock (pl) pairing = null;
+        }
+
+        public Dictionary<string, object> PairingStatus()
+        {
+            lock (pl)
+            {
+                if (pairing == null) return Json.Obj("active", false);
+                long left = pairing.Expires - K.NowMs();
+                if (left <= 0 && !pairing.Done) { pairing = null; return Json.Obj("active", false, "expired", true); }
+                return Json.Obj("active", !pairing.Done, "done", pairing.Done, "device", pairing.DeviceName, "left", Math.Max(0, left / 1000));
+            }
+        }
+
+        static string CleanName(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return "Handy";
+            s = Regex.Replace(s, @"[^\p{L}\p{N} ._\-()]", "").Trim();
+            if (s.Length > 40) s = s.Substring(0, 40);
+            return s.Length == 0 ? "Handy" : s;
+        }
+
+        void Pair(IPAddress ip, Dictionary<string, object> r, out int code, out string resp)
+        {
+            code = 404; resp = "{}";
+            lock (pl)
+            {
+                if (pairing == null || pairing.Done || K.NowMs() > pairing.Expires) return; // looks like any unknown path
+                var pub = Crypto.UnB64(r.Str("pub"));
+                if (pub == null || pub.Length != 65 || pub[0] != 4) { Fail(ip, "Kopplung: ungültiger Schlüssel"); code = 400; return; }
+                if (pairing.P.Count >= 4) { code = 429; return; }
+                using (var e = new Crypto.Ecdh())
+                {
+                    byte[] z;
+                    try { z = e.Derive(pub); }
+                    catch { Fail(ip, "Kopplung: ungültiger Schlüssel"); code = 400; return; }
+                    pairing.P[Crypto.B64(pub)] = new Pending { PhonePub = pub, PcPub = e.PublicRaw, Z = z, Name = CleanName(r.Str("name")) };
+                    code = 200;
+                    resp = Json.Write(Json.Obj("pub", Crypto.B64(e.PublicRaw), "pc", Store.S.PcId));
+                }
+            }
+        }
+
+        void PairConfirm(IPAddress ip, Dictionary<string, object> r, out int code, out string resp)
+        {
+            code = 404; resp = "{}";
+            Device dev; byte[] master;
+            lock (pl)
+            {
+                if (pairing == null || pairing.Done || K.NowMs() > pairing.Expires) return;
+                Pending p;
+                string pubKey = r.Str("pub");
+                if (pubKey == null || !pairing.P.TryGetValue(pubKey, out p)) return;
+                master = Crypto.Hkdf(p.Z, Crypto.U8(pairing.Code),
+                    Crypto.Concat(Crypto.U8("FernSperre/v1/pair"), p.PhonePub, p.PcPub), 32);
+                var expect = Crypto.Hmac(master, Crypto.U8("phone-confirm"));
+                if (!Crypto.Eq(expect, Crypto.UnB64(r.Str("conf"))))
+                {
+                    pairing = null; // one wrong guess closes the window
+                    Array.Clear(master, 0, master.Length);
+                    Fail(ip, "Kopplung: falscher Code – Kopplung abgebrochen");
+                    host.Notify("Kopplung abgebrochen: falscher Code von " + ip);
+                    code = 403;
+                    return;
+                }
+                dev = new Device
+                {
+                    Id = Crypto.Hex(Crypto.Rand(16)),
+                    Name = p.Name,
+                    Enc = Crypto.B64(Crypto.Hkdf(master, null, Crypto.U8("FernSperre/v1/enc"), 32)),
+                    Mac = Crypto.B64(Crypto.Hkdf(master, null, Crypto.U8("FernSperre/v1/mac"), 32)),
+                    Created = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                    LastSeen = "-"
+                };
+                lock (Store.L) { Store.S.Devices.Add(dev); Store.Save(); }
+                pairing.Done = true;
+                pairing.DeviceName = dev.Name;
+                foreach (var x in pairing.P.Values) Array.Clear(x.Z, 0, x.Z.Length);
+                pairing.P.Clear();
+            }
+            Success(ip);
+            Log.W("Gerät gekoppelt: " + dev.Name + " (" + ip + ")");
+            host.Notify("Neues Gerät gekoppelt: " + dev.Name);
+            var conf = Crypto.Hmac(master, Crypto.U8("pc-confirm\n" + dev.Id));
+            Array.Clear(master, 0, master.Length);
+            code = 200;
+            resp = Json.Write(Json.Obj("dev", dev.Id, "conf", Crypto.B64(conf)));
+        }
+
+        // ------------------------------------------------------------------ authenticated API
+        void Api(IPAddress ip, Dictionary<string, object> r, out int code, out string resp)
+        {
+            code = 403; resp = "{}";
+            string d = r.Str("d"), t = r.Str("t"), n = r.Str("n"), iv = r.Str("iv"), c = r.Str("c"), m = r.Str("m");
+            if (d == null || t == null || n == null || iv == null || c == null || m == null) { Fail(ip, "unvollständig"); return; }
+            Device dev;
+            lock (Store.L) dev = Store.S.Devices.FirstOrDefault(x => x.Id == d);
+            if (dev == null) { Fail(ip, "unbekanntes Gerät"); return; }
+            var macKey = Crypto.UnB64(dev.Mac);
+            var encKey = Crypto.UnB64(dev.Enc);
+            var expect = Crypto.Hmac(macKey, Crypto.U8("req\n" + d + "\n" + t + "\n" + n + "\n" + iv + "\n" + c));
+            if (!Crypto.Eq(expect, Crypto.UnB64(m))) { Fail(ip, "falsche Signatur (" + dev.Name + ")"); return; }
+
+            long ts, now = K.NowMs();
+            if (long.TryParse(t, out ts) && ts < startMs)
+            {
+                Log.W("Abgewiesen: Anfrage von vor dem Dienststart (" + dev.Name + ")");
+                return;
+            }
+            if (!long.TryParse(t, out ts) || Math.Abs(now - ts) > 60000)
+            {
+                Log.W("Abgewiesen: Uhrzeit weicht ab (" + dev.Name + ")");
+                resp = Json.Write(Json.Obj("err", "zeit"));
+                return;
+            }
+            var nb = Crypto.UnB64(n);
+            var ivb = Crypto.UnB64(iv);
+            var cb = Crypto.UnB64(c);
+            if (nb == null || nb.Length != 16 || ivb == null || ivb.Length != 16 || cb == null) { Fail(ip, "ungültige Felder"); return; }
+            lock (nonces)
+            {
+                foreach (var k in nonces.Where(x => x.Value < now).Select(x => x.Key).ToList()) nonces.Remove(k);
+                string key = d + ":" + n;
+                if (nonces.ContainsKey(key)) { Fail(ip, "Wiederholung einer alten Anfrage"); return; }
+                nonces[key] = now + 130000;
+            }
+            Success(ip);
+
+            Dictionary<string, object> req;
+            try { req = Json.Read(Encoding.UTF8.GetString(Crypto.AesDec(encKey, ivb, cb))); }
+            catch { Log.W("Entschlüsselung fehlgeschlagen (" + dev.Name + ")"); return; }
+
+            Dictionary<string, object> result;
+            try { result = Exec(dev, req, ip); }
+            catch (Exception ex) { result = Json.Err(ex.Message); }
+
+            dev.LastSeen = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            if (now - lastSave > 60000) { lastSave = now; lock (Store.L) Store.Save(); }
+
+            var riv = Crypto.Rand(16);
+            var rc = Crypto.AesEnc(encKey, riv, Crypto.U8(Json.Write(result)));
+            string sriv = Crypto.B64(riv), src = Crypto.B64(rc);
+            var rm = Crypto.Hmac(macKey, Crypto.U8("res\n" + d + "\n" + n + "\n" + sriv + "\n" + src));
+            code = 200;
+            resp = Json.Write(Json.Obj("iv", sriv, "c", src, "m", Crypto.B64(rm)));
+        }
+
+        Dictionary<string, object> Agent(Dictionary<string, object> req)
+        {
+            if (!host.AgentAvailable) return Json.Err("Kein Benutzer am PC angemeldet (Hintergrundprogramm nicht erreichbar).");
+            return host.AgentCall(req, 15000);
+        }
+
+        void NotifyAsync(string text)
+        {
+            ThreadPool.QueueUserWorkItem(_ => { try { host.Notify(text); } catch { } });
+        }
+
+        Dictionary<string, object> Exec(Device dev, Dictionary<string, object> req, IPAddress ip)
+        {
+            string cmd = req.Str("cmd") ?? "";
+            if (cmd != "status" && !Store.S.RemoteEnabled) return Json.Err("Fernzugriff ist am PC pausiert.");
+            Dictionary<string, object> res;
+            switch (cmd)
+            {
+                case "status":
+                {
+                    string pk; int left;
+                    PowerState(out pk, out left);
+                    return Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
+                        "unlock", Store.S.UnlockEnabled && Store.S.Cred != null && Store.S.PinHash != null, "remote", Store.S.RemoteEnabled,
+                        "device", dev.Name, "power", pk, "powerIn", left);
+                }
+
+                case "power":
+                    return PowerCmd(dev, req.Str("action") ?? "", ip);
+
+                case "lock":
+                    Log.W(dev.Name + " (" + ip + "): PC sperren");
+                    res = Agent(Json.Obj("op", "lock"));
+                    return res;
+
+                case "unlock":
+                {
+                    Log.W(dev.Name + " (" + ip + "): PC entsperren angefordert");
+                    var s = Store.S;
+                    if (!s.UnlockEnabled) return Json.Err("Entsperren per Handy ist am PC ausgeschaltet (Verwaltung).");
+                    if (s.Cred == null) return Json.Err("Am PC ist kein Windows-Passwort für das Entsperren hinterlegt.");
+                    if (s.PinHash == null) return Json.Err("Am PC ist noch kein Entsperr-Passwort festgelegt (Verwaltung).");
+                    string pinErr = CheckPin(dev, req.Str("pw"), ip);
+                    if (pinErr != null) return Json.Err(pinErr);
+                    if (host.Locked() == false) return Json.Ok("msg", "PC ist schon entsperrt.");
+                    if (!Monitor.TryEnter(unlockLock)) return Json.Err("Entsperren läuft bereits.");
+                    try
+                    {
+                        string err = host.Unlock(s.Cred);
+                        Log.W(dev.Name + ": Entsperren " + (err == null ? "erfolgreich" : "fehlgeschlagen: " + err));
+                        if (err == null) NotifyAsync("PC wurde per Handy entsperrt (" + dev.Name + ").");
+                        return err == null ? Json.Ok("msg", "Entsperrt.") : Json.Err(err);
+                    }
+                    finally { Monitor.Exit(unlockLock); }
+                }
+
+                case "apps":
+                    return Agent(Json.Obj("op", "apps"));
+
+                case "update-info":
+                    return UpdateInfo(dev, req, ip);
+
+                case "launch":
+                {
+                    string id = req.Str("id");
+                    if (id == null || !Regex.IsMatch(id, "^[0-9a-f]{16}$")) return Json.Err("Ungültige Auswahl.");
+                    res = Agent(Json.Obj("op", "launch", "id", id));
+                    Log.W(dev.Name + ": Programm öffnen " + (res.Str("name") ?? id));
+                    if (res.Bool("ok") == true) NotifyAsync(dev.Name + " hat \"" + res.Str("name") + "\" geöffnet.");
+                    return res;
+                }
+
+                case "windows":
+                    return Agent(Json.Obj("op", "windows"));
+
+                case "focus":
+                case "minimize":
+                case "close":
+                {
+                    long? h = req.Long("h");
+                    if (h == null) return Json.Err("Ungültiges Fenster.");
+                    res = Agent(Json.Obj("op", cmd, "h", h.Value));
+                    if (cmd == "close") Log.W(dev.Name + ": Fenster schließen " + (res.Str("title") ?? ""));
+                    return res;
+                }
+            }
+            return Json.Err("Unbekannter Befehl.");
+        }
+
+        void PowerState(out string kind, out int secondsLeft)
+        {
+            lock (powerLock)
+            {
+                long now = K.NowMs();
+                if (powerKind != null && now > powerAt + 15000) powerKind = null; // long over (or Windows refused)
+                kind = powerKind;
+                secondsLeft = powerKind == null ? 0 : (int)Math.Max(0, (powerAt - now + 999) / 1000);
+            }
+        }
+
+        Dictionary<string, object> PowerCmd(Device dev, string action, IPAddress ip)
+        {
+            if (action != "shutdown" && action != "restart" && action != "cancel") return Json.Err("Ungültige Aktion.");
+            string pk; int left;
+            PowerState(out pk, out left);
+            lock (powerLock)
+            {
+                if (action == "cancel")
+                {
+                    string err = host.Power("cancel", 0, null);
+                    powerKind = null;
+                    if (err != null) return Json.Err(err);
+                    Log.W(dev.Name + " (" + ip + "): Herunterfahren/Neustart abgebrochen");
+                    NotifyAsync("Herunterfahren/Neustart wurde per Handy abgebrochen (" + dev.Name + ").");
+                    return Json.Ok("msg", "Abgebrochen – der PC bleibt an.", "power", null, "powerIn", 0);
+                }
+                if (pk != null)
+                    return Json.Err("Es ist schon " + (pk == "restart" ? "ein Neustart" : "das Herunterfahren") + " geplant – erst abbrechen.");
+                bool restart = action == "restart";
+                // the phone's name ends up in Windows' own warning: keep it to plain characters
+                string who = Regex.Replace(dev.Name ?? "", @"[^\p{L}\p{N} ._-]", "").Trim();
+                if (who.Length > 40) who = who.Substring(0, 40);
+                string comment = "FernSperre: " + (who.Length > 0 ? who : "Handy") + " hat " +
+                                 (restart ? "einen Neustart" : "das Herunterfahren") + " angefordert.";
+                string e = host.Power(action, PowerDelaySec, comment);
+                if (e != null) return Json.Err(e);
+                powerKind = action;
+                powerAt = K.NowMs() + PowerDelaySec * 1000L;
+                Log.W(dev.Name + " (" + ip + "): PC " + (restart ? "neu starten" : "herunterfahren") + " in " + PowerDelaySec + " s");
+                NotifyAsync("PC " + (restart ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (restart ? "neu" : "herunter") +
+                            " (angefordert von " + dev.Name + "). Abbrechen geht in der App.");
+                return Json.Ok("msg", "PC " + (restart ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (restart ? "neu." : "herunter."),
+                               "power", action, "powerIn", PowerDelaySec);
+            }
+        }
+
+        /// Own unlock password: 3 wrong = 5 min pause, 6 wrong = unlock switched off until re-enabled at the PC.
+        string CheckPin(Device dev, string pw, IPAddress ip)
+        {
+            var s = Store.S;
+            long now = K.NowMs();
+            lock (Store.L)
+                if (now < s.PinBlockedUntil)
+                    return "Zu viele falsche Entsperr-Passwörter. Wieder möglich ab " +
+                           DateTime.Now.AddMilliseconds(s.PinBlockedUntil - now).ToString("HH:mm") + " Uhr.";
+            if (string.IsNullOrEmpty(pw)) return "Bitte das Entsperr-Passwort eingeben.";
+            bool ok = Store.PinMatches(pw);
+            lock (Store.L)
+            {
+                if (ok)
+                {
+                    if (s.PinFails != 0) { s.PinFails = 0; Store.Save(); }
+                    return null;
+                }
+                s.PinFails++;
+                Log.W(dev.Name + " (" + ip + "): falsches Entsperr-Passwort (" + s.PinFails + ". Fehlversuch)");
+                string msg;
+                if (s.PinFails >= 6)
+                {
+                    s.UnlockEnabled = false;
+                    s.PinFails = 0;
+                    s.PinBlockedUntil = 0;
+                    msg = "Falsches Entsperr-Passwort. Entsperren per Handy ist jetzt abgeschaltet – am PC in der Verwaltung wieder einschalten.";
+                    Log.W("Entsperren per Handy abgeschaltet (6 falsche Entsperr-Passwörter)");
+                    NotifyAsync("Entsperren per Handy wurde abgeschaltet: 6 falsche Entsperr-Passwörter von " + dev.Name + ".");
+                }
+                else if (s.PinFails % 3 == 0)
+                {
+                    s.PinBlockedUntil = now + 5 * 60000;
+                    msg = "Falsches Entsperr-Passwort. Entsperren ist jetzt 5 Minuten gesperrt.";
+                    NotifyAsync("Warnung: 3 falsche Entsperr-Passwörter von " + dev.Name + ".");
+                }
+                else msg = "Falsches Entsperr-Passwort (noch " + (3 - s.PinFails % 3) + " Versuch(e) bis zur Pause).";
+                Store.Save();
+                return msg;
+            }
+        }
+
+        // ------------------------------------------------------------------ info for the admin window
+        public static List<string> Addresses()
+        {
+            var list = new List<string>();
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        var ip = a.Address;
+                        if (ip.AddressFamily != AddressFamily.InterNetwork) continue;
+                        if (!AllowedAddress(ip, false)) continue;
+                        bool ts = ip.GetAddressBytes()[0] == 100;
+                        list.Add(ip + (ts ? "  (Tailscale – von unterwegs)" : "  (Heimnetz – " + ni.Name + ")"));
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+    }
+}

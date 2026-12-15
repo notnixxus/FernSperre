@@ -1,0 +1,12 @@
+# Vorlage: als "signing.properties" in diesen Ordner kopieren und eigene Werte eintragen.
+# Die echte Datei und der Schlüssel (*.jks) gehören NIE ins Repository (.gitignore).
+#
+# Schlüssel einmalig erzeugen (JDK 17+):
+#   keytool -genkeypair -v -keystore fernsperre-release.jks -alias fernsperre -keyalg RSA -keysize 4096 -validity 10000
+#
+# Wichtig: Updates über den PC funktionieren nur, wenn jede neue App-Version mit
+# DEMSELBEN Schlüssel signiert ist. Schlüssel und Passwörter sicher aufbewahren.
+storeFile=fernsperre-release.jks
+storePassword=HIER-DEIN-KEYSTORE-PASSWORT
+keyAlias=fernsperre
+keyPassword=HIER-DEIN-SCHLUESSEL-PASSWORT

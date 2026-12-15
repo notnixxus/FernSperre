@@ -1,0 +1,30 @@
+# --- Geheimnisse: NIE hochladen ---------------------------------------------
+# Signierschlüssel der Android-App und seine Passwörter
+*.jks
+*.keystore
+android/signing.properties
+
+# --- Build-Ausgaben ----------------------------------------------------------
+obj/
+android/app/build/
+android/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+*.exe
+*.dll
+*.class
+
+# --- Erzeugt beim Testen -----------------------------------------------------
+test/ui-vorschau.html
+test/out/
+
+# --- Editor / System ---------------------------------------------------------
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini
