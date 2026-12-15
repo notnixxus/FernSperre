@@ -1,0 +1,36 @@
+apply plugin: 'com.android.application'
+
+def signing = new Properties()
+def signingFile = rootProject.file('signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace = 'de.notnixxus.fernsperre'
+    compileSdk = 37
+    defaultConfig {
+        applicationId 'de.notnixxus.fernsperre'
+        minSdk 30
+        targetSdk 37
+        versionCode 9
+        versionName '1.8'
+    }
+    signingConfigs {
+        release {
+            storeFile rootProject.file(signing.getProperty('storeFile', 'fernsperre-release.jks'))
+            storePassword signing.getProperty('storePassword')
+            keyAlias signing.getProperty('keyAlias')
+            keyPassword signing.getProperty('keyPassword')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            debuggable false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

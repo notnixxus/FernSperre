@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PC is reached by IP address, so TLS certificates are not possible. Every request and answer
+     is encrypted and signed by the app itself (AES-256 + HMAC-SHA256, keys from the hardware keystore). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+</network-security-config>

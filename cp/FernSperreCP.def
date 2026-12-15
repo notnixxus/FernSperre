@@ -1,0 +1,4 @@
+LIBRARY FernSperreCP
+EXPORTS
+    DllGetClassObject=FS_DllGetClassObject PRIVATE
+    DllCanUnloadNow=FS_DllCanUnloadNow PRIVATE

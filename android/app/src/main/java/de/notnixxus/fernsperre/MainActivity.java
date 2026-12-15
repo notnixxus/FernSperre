@@ -1,0 +1,356 @@
+package de.notnixxus.fernsperre;
+
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.net.Uri;
+import android.provider.Settings;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.UserNotAuthenticatedException;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private SharedPreferences prefs;
+    private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    private volatile boolean authed = false;
+    private boolean prompting = false;
+    private volatile boolean askingPerm = false;
+    private volatile CountDownLatch permLatch;
+    private volatile boolean permGranted;
+    private static final String LOCAL_NET = "android.permission.ACCESS_LOCAL_NETWORK";
+    private static final int REQ_LOCAL_NET = 47;
+    private static volatile WeakReference<MainActivity> current = new WeakReference<>(null);
+
+    /// Called by UpdateReceiver: null = installed, otherwise an error text.
+    static void updateResult(String err) {
+        MainActivity a = current.get();
+        if (a != null) a.js("FS.onUpdResult(" + JSONObject.quote(err == null ? "" : err) + ")");
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        // no screenshots, no preview in the app switcher
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        prefs = getSharedPreferences("fernsperre", MODE_PRIVATE);
+        current = new WeakReference<>(this);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+
+        WebView.setWebContentsDebuggingEnabled(false);
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF000000);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);          // assets stay readable, nothing else
+        s.setAllowContentAccess(false);
+        s.setGeolocationEnabled(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return true; // the app never navigates anywhere
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "FSN");
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (paired() && !authed && !prompting && !askingPerm) prompt();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!prompting && !askingPerm) {
+            authed = false;
+            js("FS.onLock()");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (current.get() == this) current = new WeakReference<>(null);
+        exec.shutdownNow();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private boolean paired() {
+        return prefs.getString("dev", null) != null && KeyVault.present();
+    }
+
+    private void js(String code) {
+        if (web != null) web.post(() -> web.evaluateJavascript(code, null));
+    }
+
+    private void prompt() {
+        if (prompting) return;
+        prompting = true;
+        BiometricPrompt bp = new BiometricPrompt.Builder(this)
+                .setTitle("FernSperre")
+                .setSubtitle("Bestätige, dass du es bist")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .setConfirmationRequired(false)
+                .build();
+        bp.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                prompting = false;
+                authed = true;
+                js("FS.onAuth(true)");
+            }
+
+            @Override
+            public void onAuthenticationError(int code, CharSequence msg) {
+                prompting = false;
+                authed = false;
+                js("FS.onAuth(false)");
+            }
+        });
+    }
+
+    /// Android 17+: ask for "local network" access before talking to the PC. Runs on the worker thread.
+    private void ensureLocalNetwork() throws InterruptedException {
+        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NET) == PackageManager.PERMISSION_GRANTED) return;
+        CountDownLatch l = new CountDownLatch(1);
+        permLatch = l;
+        permGranted = false;
+        askingPerm = true;
+        try {
+            runOnUiThread(() -> requestPermissions(new String[]{LOCAL_NET}, REQ_LOCAL_NET));
+            l.await(3, TimeUnit.MINUTES);
+        } finally {
+            askingPerm = false;
+        }
+        if (!permGranted && checkSelfPermission(LOCAL_NET) != PackageManager.PERMISSION_GRANTED)
+            throw new IllegalStateException("Ohne die Berechtigung für das lokale Netzwerk lässt Android die App den PC nicht erreichen. " +
+                    "Bitte erlauben: Einstellungen > Apps > FernSperre > Berechtigungen > \"Geräte in der Nähe\" bzw. \"Lokales Netzwerk\".");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != REQ_LOCAL_NET) return;
+        permGranted = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        CountDownLatch l = permLatch;
+        if (l != null) l.countDown();
+    }
+
+    private List<String> hosts() {
+        List<String> l = new ArrayList<>();
+        for (String h : prefs.getString("hosts", "").split("\n")) if (!h.trim().isEmpty()) l.add(h.trim());
+        return l;
+    }
+
+    private void saveHosts(List<String> l, int preferred) {
+        List<String> o = new ArrayList<>();
+        if (preferred > 0 && preferred < l.size()) o.add(l.get(preferred));
+        for (int i = 0; i < l.size(); i++) if (i != preferred || preferred <= 0) o.add(l.get(i));
+        prefs.edit().putString("hosts", String.join("\n", o)).apply();
+    }
+
+    private static List<String> cleanHosts(JSONArray a) {
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            String h = a.optString(i, "").trim();
+            if (h.isEmpty()) continue;
+            if (!h.matches("[A-Za-z0-9.:\\-\\[\\]]{1,253}")) throw new IllegalArgumentException("Ungültige Adresse: " + h);
+            if (!l.contains(h)) l.add(h);
+        }
+        return l;
+    }
+
+    private static boolean causedBy(Throwable t, Class<?> c) {
+        for (; t != null; t = t.getCause()) if (c.isInstance(t)) return true;
+        return false;
+    }
+
+    private String handle(String method, String arg) throws Exception {
+        JSONObject r = new JSONObject();
+        switch (method) {
+            case "state": {
+                KeyguardManager km = getSystemService(KeyguardManager.class);
+                r.put("ok", true);
+                r.put("paired", paired());
+                r.put("authed", authed);
+                r.put("secure", km != null && km.isDeviceSecure());
+                r.put("hosts", new JSONArray(hosts()));
+                r.put("pc", prefs.getString("pcName", ""));
+                r.put("name", prefs.getString("name", Build.MODEL));
+                r.put("strongbox", prefs.getBoolean("strongbox", false));
+                return r.toString();
+            }
+            case "pair": {
+                KeyguardManager km = getSystemService(KeyguardManager.class);
+                if (km == null || !km.isDeviceSecure())
+                    throw new IllegalStateException("Richte zuerst eine Bildschirmsperre (PIN/Fingerabdruck) auf dem Handy ein.");
+                JSONObject a = new JSONObject(arg);
+                List<String> hs = cleanHosts(a.getJSONArray("hosts"));
+                if (hs.isEmpty()) throw new IllegalArgumentException("Bitte die PC-Adresse eintragen.");
+                String name = a.optString("name", Build.MODEL).trim();
+                if (name.isEmpty()) name = Build.MODEL;
+                ensureLocalNetwork();
+                KeyVault.delete();
+                prefs.edit().clear().apply();
+                Proto.Paired p = Proto.pair(hs, a.optString("code", ""), name);
+                boolean sb = KeyVault.store(p.encKey, p.macKey);
+                prefs.edit().putString("dev", p.deviceId).putString("pcId", p.pcId).putString("name", name)
+                        .putBoolean("strongbox", sb).apply();
+                saveHosts(hs, p.hostIndex);
+                authed = false;
+                runOnUiThread(this::prompt);
+                r.put("ok", true);
+                r.put("strongbox", sb);
+                return r.toString();
+            }
+            case "req": {
+                if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
+                if (!authed) {
+                    r.put("ok", false);
+                    r.put("needAuth", true);
+                    return r.toString();
+                }
+                ensureLocalNetwork();
+                int[] used = {0};
+                List<String> hs = hosts();
+                try {
+                    String data = Proto.call(hs, prefs.getString("dev", ""), new KeyVault(), arg, used);
+                    if (used[0] > 0) saveHosts(hs, used[0]);
+                    JSONObject d = new JSONObject(data);
+                    if (d.has("pc")) prefs.edit().putString("pcName", d.optString("pc")).apply();
+                    r.put("ok", true);
+                    r.put("data", data);
+                } catch (Exception e) {
+                    if (causedBy(e, KeyPermanentlyInvalidatedException.class)) {
+                        KeyVault.delete();
+                        throw new IllegalStateException("Die Schlüssel wurden von Android ungültig gemacht (Bildschirmsperre geändert?). Bitte neu koppeln.");
+                    }
+                    if (causedBy(e, UserNotAuthenticatedException.class)) {
+                        authed = false;
+                        r.put("ok", false);
+                        r.put("needAuth", true);
+                        return r.toString();
+                    }
+                    if (e instanceof Proto.ProtoException) {
+                        r.put("ok", false);
+                        r.put("err", e.getMessage());
+                        r.put("offline", ((Proto.ProtoException) e).unreachable);
+                        return r.toString();
+                    }
+                    throw e;
+                }
+                return r.toString();
+            }
+            case "version": {
+                r.put("ok", true);
+                r.put("code", Updater.versionCode(this));
+                r.put("name", Updater.versionName(this));
+                return r.toString();
+            }
+            case "update": {
+                if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
+                if (!authed) {
+                    r.put("ok", false);
+                    r.put("needAuth", true);
+                    return r.toString();
+                }
+                ensureLocalNetwork();
+                if (!getPackageManager().canRequestPackageInstalls()) {
+                    runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()))));
+                    throw new IllegalStateException("Einmalig nötig: Für FernSperre \"Dieser Quelle vertrauen\" bzw. \"Apps aus dieser Quelle zulassen\" einschalten, zurück zur App und nochmal auf \"Jetzt aktualisieren\" tippen.");
+                }
+                try {
+                    Updater.run(this, hosts(), prefs.getString("dev", ""), p -> js("FS.onUpd(" + p + ")"));
+                } catch (Exception e) {
+                    if (causedBy(e, UserNotAuthenticatedException.class)) {
+                        authed = false;
+                        r.put("ok", false);
+                        r.put("needAuth", true);
+                        return r.toString();
+                    }
+                    throw e;
+                }
+                r.put("ok", true);
+                return r.toString();
+            }
+            case "hosts": {
+                List<String> hs = cleanHosts(new JSONObject(arg).getJSONArray("hosts"));
+                if (hs.isEmpty()) throw new IllegalArgumentException("Mindestens eine Adresse eintragen.");
+                saveHosts(hs, 0);
+                r.put("ok", true);
+                return r.toString();
+            }
+            case "unpair": {
+                KeyVault.delete();
+                prefs.edit().clear().apply();
+                authed = false;
+                r.put("ok", true);
+                return r.toString();
+            }
+            case "auth": {
+                runOnUiThread(this::prompt);
+                r.put("ok", true);
+                return r.toString();
+            }
+        }
+        throw new IllegalArgumentException("Unbekannt: " + method);
+    }
+
+    final class Bridge {
+        @JavascriptInterface
+        public void call(String id, String method, String arg) {
+            exec.execute(() -> {
+                String res;
+                try {
+                    res = handle(method, arg);
+                } catch (Exception e) {
+                    String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    res = "{\"ok\":false,\"err\":" + JSONObject.quote(m) + "}";
+                }
+                js("FS.cb(" + JSONObject.quote(id) + "," + JSONObject.quote(res) + ")");
+            });
+        }
+    }
+}

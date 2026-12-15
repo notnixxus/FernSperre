@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>FernSperre</title>
+<style>
+  /* Nacht = echtes Schwarz, Rot nur als Signal (gesperrt, Gefahr, Fehler) */
+  :root {
+    --nacht:#000; --schiefer:#121212; --schiefer2:#1a1a1a; --fuge:#2a2a2a;
+    --kreide:#ececec; --asche:#8e8e8e; --signal:#e5383b; --signal-tief:#b3191c;
+    --bar:64px;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--nacht); color:var(--kreide); font:15px/1.45 system-ui, Roboto, "Segoe UI", sans-serif; }
+  body { user-select:none; }
+  .hidden { display:none !important; }
+  h1 { font-size:22px; font-weight:600; margin:0; letter-spacing:-.2px; }
+  h2 { font-size:15px; font-weight:600; margin:28px 0 10px; }
+  p { margin:0; }
+  .dim { color:var(--asche); }
+  .small { font-size:13px; color:var(--asche); }
+  .warn { color:var(--signal); font-size:14px; }
+
+  /* ---------- Bedienelemente */
+  button { font:inherit; color:var(--kreide); background:transparent; border:1px solid var(--fuge); border-radius:12px; padding:12px 16px; min-height:44px; }
+  button:active { background:var(--schiefer2); }
+  button:disabled { opacity:.4; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--kreide); outline-offset:2px; }
+  button.primary { background:var(--kreide); border-color:var(--kreide); color:#000; font-weight:600; }
+  button.primary:active { background:#cfcfcf; }
+  button.danger { color:var(--signal); border-color:#4a1416; }
+  button.danger.fill { background:var(--signal-tief); border-color:var(--signal-tief); color:#fff; font-weight:600; }
+  button.wide { width:100%; }
+  button.icon { border:none; padding:10px; min-height:0; color:var(--asche); }
+  label { display:block; color:var(--asche); font-size:13px; margin:16px 0 6px; }
+  input { width:100%; background:var(--schiefer); color:var(--kreide); border:1px solid var(--fuge); border-radius:12px; padding:13px 14px; font-size:16px; outline:none; user-select:text; }
+  input:focus { border-color:var(--asche); }
+  input.code { font-variant-numeric:tabular-nums; letter-spacing:3px; text-transform:uppercase; font-size:18px; }
+  .spin { display:inline-block; width:15px; height:15px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:dreh .8s linear infinite; vertical-align:-2px; margin-left:8px; }
+  @keyframes dreh { to { transform:rotate(360deg); } }
+
+  /* ---------- Rahmen */
+  .page { padding:20px 20px calc(var(--bar) + 28px); }
+  .top { display:flex; align-items:center; gap:8px; padding:18px 12px 6px 20px; }
+  .top .grow { flex:1; min-width:0; }
+  .top h1 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  /* ---------- Das Schloss: zeigt den Zustand des PCs */
+  .hero { display:flex; flex-direction:column; align-items:center; padding:18px 0 26px; }
+  .lock { width:132px; height:150px; overflow:visible; }
+  .lock .shackle { fill:none; stroke:var(--asche); stroke-width:11; stroke-linecap:round;
+                   transform-origin:86px 70px; transition:transform .5s cubic-bezier(.34,1.45,.55,1), stroke .3s; }
+  .lock .body { fill:var(--schiefer); stroke:var(--asche); stroke-width:3; transition:fill .3s, stroke .3s; }
+  .lock .hole { fill:var(--asche); transition:fill .3s; }
+  .lock.open .shackle { transform:translateY(-14px) rotate(-24deg); stroke:var(--kreide); }
+  .lock.open .body { stroke:var(--kreide); }
+  .lock.open .hole { fill:var(--kreide); }
+  .lock.zu .shackle { stroke:var(--signal); }
+  .lock.zu .body { fill:var(--signal); stroke:var(--signal); }
+  .lock.zu .hole { fill:#000; }
+  .state { font-size:40px; font-weight:300; letter-spacing:-.8px; margin-top:14px; line-height:1.1; }
+  .state-sub { color:var(--asche); font-size:14px; margin-top:6px; text-align:center; max-width:30ch; min-height:20px; }
+  #btnMain { width:100%; min-height:56px; font-size:17px; border-radius:16px; }
+  .pwr { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .pwr button { display:flex; align-items:center; justify-content:center; gap:8px; color:var(--asche); font-size:14px; }
+
+  /* Hinweisstreifen (Update, Countdown) */
+  .strip { border:1px solid var(--fuge); border-radius:16px; padding:14px; margin-bottom:6px; }
+  .strip p { margin-bottom:12px; }
+  .strip.alarm { border-color:var(--signal); }
+  .count { display:flex; align-items:baseline; gap:12px; margin-bottom:12px; }
+  .count b { font-size:40px; font-weight:300; font-variant-numeric:tabular-nums; color:var(--signal); min-width:2ch; line-height:1; }
+
+  /* ---------- Listen: flache Zeilen auf Schwarz, getrennt durch Fugen */
+  .search { margin-bottom:8px; }
+  .group { color:var(--asche); font-size:13px; margin:20px 0 4px; }
+  .row { display:flex; align-items:center; gap:6px; min-height:56px; border-bottom:1px solid var(--fuge); }
+  .row .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row button.go { padding:8px 14px; min-height:38px; font-size:14px; }
+  .star { border:none; padding:10px 8px 10px 0; min-height:0; color:#4d4d4d; }
+  .star svg { display:block; }
+  .star.on { color:var(--kreide); }
+  .win { padding:14px 0; border-bottom:1px solid var(--fuge); }
+  .win .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .win .acts { display:flex; gap:8px; margin-top:10px; }
+  .win .acts button { flex:1; padding:8px 4px; min-height:38px; font-size:13px; }
+  .empty { color:var(--asche); padding:28px 0; text-align:center; }
+
+  /* ---------- Untere Leiste */
+  .tabbar { position:fixed; left:0; right:0; bottom:0; height:var(--bar); display:flex; background:var(--nacht); border-top:1px solid var(--fuge); z-index:5; }
+  .tabbar button { flex:1; border:none; border-radius:0; min-height:0; padding:8px 2px 6px; color:var(--asche); font-size:11px;
+                   display:flex; flex-direction:column; align-items:center; gap:4px; position:relative; }
+  .tabbar button.on { color:var(--kreide); }
+  .tabbar button.on::before { content:''; position:absolute; top:-1px; left:30%; right:30%; height:2px; background:var(--kreide); border-radius:0 0 2px 2px; }
+
+  /* ---------- Blätter von unten (Rückfragen, Passwort) */
+  .sheet-wrap { position:fixed; inset:0; background:rgba(0,0,0,.74); display:flex; align-items:flex-end; z-index:10; }
+  .sheet { width:100%; background:var(--schiefer); border-top:1px solid var(--fuge); border-radius:22px 22px 0 0; padding:10px 20px 22px; animation:hoch .22s ease-out; }
+  .sheet::before { content:''; display:block; width:40px; height:4px; border-radius:2px; background:#3a3a3a; margin:0 auto 18px; }
+  .sheet p { color:var(--asche); margin-top:8px; }
+  .sheet .row2 { display:flex; gap:10px; margin-top:20px; } .sheet .row2 button { flex:1; }
+  .sheet .small { margin-top:12px; }
+  @keyframes hoch { from { transform:translateY(40px); opacity:0; } }
+
+  #toast { position:fixed; left:16px; right:16px; bottom:calc(var(--bar) + 14px); background:var(--schiefer2); border:1px solid var(--fuge);
+           border-radius:14px; padding:12px 14px; opacity:0; transform:translateY(12px); transition:.2s; pointer-events:none; z-index:8; }
+  #toast.show { opacity:1; transform:none; }
+  #toast.err { border-color:var(--signal); color:#ffd4d4; }
+
+  /* ---------- App gesperrt / Koppeln */
+  .center { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .center h1 { margin-top:18px; }
+  .center p { color:var(--asche); margin:8px 0 26px; max-width:32ch; }
+  .center button { min-width:240px; }
+  .setup { padding:28px 20px 40px; }
+  .setup .intro { color:var(--asche); margin:8px 0 6px; }
+  .setup button.primary { margin-top:24px; min-height:52px; }
+  .setup .small { margin-top:14px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor"/></symbol>
+</svg>
+
+<!-- App gesperrt -->
+<section id="vLock" class="center hidden">
+  <svg class="lock" viewBox="0 0 120 140" aria-hidden="true"><path class="shackle" d="M34 70 V46 a26 26 0 0 1 52 0 V70"/><rect class="body" x="16" y="66" width="88" height="68" rx="16"/><circle class="hole" cx="60" cy="96" r="7"/><rect class="hole" x="57" y="99" width="6" height="16" rx="3"/></svg>
+  <h1>FernSperre ist gesperrt</h1>
+  <p>Öffne die App mit Fingerabdruck, Gesicht oder der PIN deines Handys.</p>
+  <button class="primary" id="btnAuth">App öffnen</button>
+</section>
+
+<!-- Koppeln -->
+<section id="vSetup" class="setup hidden">
+  <h1>Mit dem PC koppeln</h1>
+  <p class="intro">Öffne am PC die FernSperre-Verwaltung und klicke auf „Handy koppeln“. Dort stehen Adresse und Code.</p>
+  <label for="hLan">PC-Adresse im Heimnetz</label>
+  <input id="hLan" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="z. B. 192.168.178.20">
+  <label for="hTs">PC-Adresse über Tailscale, für unterwegs (optional)</label>
+  <input id="hTs" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="z. B. 100.101.102.103">
+  <label for="devName">Name dieses Handys</label>
+  <input id="devName" maxlength="40" autocomplete="off">
+  <label for="code">Kopplungscode</label>
+  <input id="code" class="code" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <p id="secWarn" class="warn hidden" style="margin-top:14px">Dein Handy hat keine Bildschirmsperre. Richte zuerst PIN oder Fingerabdruck ein – sonst lassen sich die Schlüssel nicht schützen.</p>
+  <button class="primary wide" id="btnPair">Koppeln</button>
+  <p class="small">Der Code gilt einmal und 3 Minuten. Ein Tippfehler bricht die Kopplung ab – dann am PC neu starten.</p>
+</section>
+
+<!-- Hauptansicht -->
+<section id="vMain" class="hidden">
+  <header class="top">
+    <div class="grow">
+      <h1 id="pcName">PC</h1>
+      <div class="small" id="metaText">…</div>
+    </div>
+    <button class="icon" id="btnRefresh" aria-label="Aktualisieren">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </header>
+
+  <div id="pPc" class="page">
+    <div id="upd" class="strip hidden">
+      <p id="updText">Neue App-Version verfügbar.</p>
+      <button class="primary wide" id="btnUpd">Jetzt aktualisieren</button>
+    </div>
+    <div id="pwrBanner" class="strip alarm hidden">
+      <div class="count"><b id="pwrNum">30</b><span id="pwrText"></span></div>
+      <button class="primary wide" id="btnPwrCancel">Abbrechen</button>
+    </div>
+
+    <div class="hero">
+      <svg id="lockSvg" class="lock" viewBox="0 0 120 140" aria-hidden="true"><path class="shackle" d="M34 70 V46 a26 26 0 0 1 52 0 V70"/><rect class="body" x="16" y="66" width="88" height="68" rx="16"/><circle class="hole" cx="60" cy="96" r="7"/><rect class="hole" x="57" y="99" width="6" height="16" rx="3"/></svg>
+      <div class="state" id="stateText">…</div>
+      <div class="state-sub" id="stateSub"></div>
+    </div>
+
+    <button class="primary" id="btnMain" disabled>…</button>
+    <div class="pwr">
+      <button id="btnRestart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Neustart</button>
+      <button id="btnShutdown"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Herunterfahren</button>
+    </div>
+  </div>
+
+  <div id="pApps" class="page hidden">
+    <input id="search" class="search" placeholder="Programm suchen" autocomplete="off">
+    <div id="appList"></div>
+  </div>
+
+  <div id="pWins" class="page hidden">
+    <div id="winList"></div>
+  </div>
+
+  <div id="pSet" class="page hidden">
+    <h2 style="margin-top:4px">Verbindung</h2>
+    <label for="sLan">PC-Adresse im Heimnetz</label>
+    <input id="sLan" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <label for="sTs">PC-Adresse über Tailscale (optional)</label>
+    <input id="sTs" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <button class="wide" id="btnHosts" style="margin-top:14px">Adressen speichern</button>
+    <h2>Sicherheit</h2>
+    <p class="dim" id="secInfo"></p>
+    <h2>Dieses Handy</h2>
+    <p class="dim" id="verInfo"></p>
+    <button class="danger wide" id="btnUnpair" style="margin-top:14px">Entkoppeln</button>
+    <p class="small" style="margin-top:10px">Entkoppeln löscht die Schlüssel auf diesem Handy. Entferne das Handy zusätzlich am PC in der Verwaltung.</p>
+  </div>
+
+  <nav class="tabbar">
+    <button data-tab="pPc" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PC</button>
+    <button data-tab="pApps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Programme</button>
+    <button data-tab="pWins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="14" height="11" rx="2"/><path d="M17 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h2"/></svg>Fenster</button>
+    <button data-tab="pSet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
+  </nav>
+</section>
+
+<div id="pinDlg" class="sheet-wrap hidden">
+  <div class="sheet">
+    <h1>PC entsperren</h1>
+    <p>Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.</p>
+    <input id="pinIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:16px" aria-label="Entsperr-Passwort">
+    <div class="row2"><button id="pinCancel">Abbrechen</button><button id="pinOk" class="primary">Entsperren</button></div>
+    <p class="small">Nach 3 falschen Eingaben 5 Minuten Pause, nach 6 wird Entsperren per Handy am PC abgeschaltet.</p>
+  </div>
+</div>
+
+<div id="askDlg" class="sheet-wrap hidden">
+  <div class="sheet">
+    <h1 id="askTitle"></h1>
+    <p id="askText"></p>
+    <div class="row2"><button id="askNo">Abbrechen</button><button id="askYes" class="primary"></button></div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const FS = {
+  cbs: {}, n: 0, authWaiters: [],
+  call(method, arg) {
+    return new Promise(res => {
+      const id = 'c' + (++this.n);
+      this.cbs[id] = res;
+      FSN.call(id, method, arg == null ? '' : (typeof arg === 'string' ? arg : JSON.stringify(arg)));
+    });
+  },
+  cb(id, s) { const f = this.cbs[id]; delete this.cbs[id]; if (f) f(JSON.parse(s)); },
+  onAuth(ok) {
+    authed = ok;
+    const w = this.authWaiters; this.authWaiters = [];
+    w.forEach(f => f(ok));
+    if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
+    else show('vLock');
+  },
+  onLock() { authed = false; closePin(); askDone(false); if (state && state.paired) show('vLock'); clearLists(); },
+  onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
+  onUpdResult(err) {
+    if (err) { toast(err, true); updReset(); }
+    else $('updText').textContent = 'Update installiert. Bitte die App neu öffnen.';
+  }
+};
+
+let state = null, lastStatus = null, authed = false, appsLoaded = false, apps = [], busy = false, timer = null;
+const fav = new Set(JSON.parse(localStorage.getItem('fav') || '[]'));
+
+function show(v) { ['vLock', 'vSetup', 'vMain'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+let toastT;
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = '', err ? 5000 : 2500);
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function auth() { return new Promise(res => { FS.authWaiters.push(res); FS.call('auth'); }); }
+
+async function req(payload, noPrompt) {
+  let r = await FS.call('req', payload);
+  if (r.needAuth) {
+    if (noPrompt) { const e = new Error('Bestätigung nötig'); e.needAuth = true; throw e; }
+    if (!(await auth())) throw new Error('Nicht bestätigt.');
+    r = await FS.call('req', payload);
+  }
+  if (!r.ok) { const e = new Error(r.err || 'Fehler'); e.offline = r.offline; throw e; }
+  const d = JSON.parse(r.data);
+  if (d.ok === false) throw new Error(d.err || 'Fehler');
+  return d;
+}
+
+// '192,168,178,20' (German number pad), 'http://…/', spaces -> plain host[:port]
+function normHost(v) {
+  v = (v || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/\s+/g, '');
+  return v.includes(':') && !/^[\d.,]+:\d+$/.test(v) ? v : v.replace(/,/g, '.');
+}
+
+// ---------- state of the PC: the lock, the big word and the one main action
+function setLook(look, word, sub) {
+  $('lockSvg').setAttribute('class', 'lock' + (look ? ' ' + look : ''));
+  $('stateText').textContent = word;
+  $('stateSub').textContent = sub || '';
+}
+function setMain(label, mode) {
+  const b = $('btnMain');
+  if (!busy) b.textContent = label;
+  b.dataset.mode = mode || '';
+  b.disabled = !mode;
+}
+function setStatus(s) {
+  lastStatus = s;
+  if (!s) {
+    if (pwrKind && Date.now() > pwrEnd) setPower(null); // PC is going down / gone: nothing left to cancel
+    $('metaText').textContent = 'Nicht erreichbar';
+    setLook('', 'Keine Verbindung', 'PC aus, nicht im selben Netz oder Tailscale nicht aktiv.');
+    setMain('Erneut versuchen', 'retry');
+    return;
+  }
+  setPower(s.power, s.powerIn);
+  if (s.pc) $('pcName').textContent = s.pc;
+  if (s.remote === false) {
+    $('metaText').textContent = 'Fernzugriff am PC pausiert';
+    setLook('', 'Pausiert', 'In der Verwaltung am PC wieder einschalten.');
+    setMain('Pausiert', null);
+    return;
+  }
+  $('metaText').textContent = s.agent ? 'Verbunden' : 'Verbunden – Hintergrundprogramm startet';
+  if (s.locked === true) {
+    setLook('zu', 'Gesperrt', s.unlock ? 'Der Sperrbildschirm ist aktiv.' : 'Entsperren per Handy ist am PC nicht freigegeben (Verwaltung).');
+    setMain('Entsperren', s.unlock ? 'unlock' : null);
+  } else if (s.locked === false) {
+    setLook('open', 'Entsperrt', '');
+    setMain('Sperren', 'lock');
+  } else {
+    setLook('', 'Abgemeldet', 'Niemand ist am PC angemeldet. Melde dich einmal am PC an.');
+    setMain('Niemand angemeldet', null);
+  }
+}
+
+async function refresh(quiet) {
+  if (!authed || document.hidden) return;
+  try { setStatus(await req({ cmd: 'status' }, quiet)); }
+  catch (e) {
+    if (e.needAuth) { $('metaText').textContent = 'Zum Aktualisieren ↻ antippen'; return; }
+    setStatus(null); if (!quiet) toast(e.message, true);
+  }
+}
+
+async function action(btn, payload, okMsg) {
+  if (busy) return;
+  busy = true; const old = btn.innerHTML; btn.disabled = true;
+  btn.insertAdjacentHTML('beforeend', '<span class="spin"></span>');
+  try { const d = await req(payload); toast(d.msg || okMsg); return d; }
+  catch (e) { toast(e.message, true); return null; }
+  finally { btn.innerHTML = old; btn.disabled = false; busy = false; setTimeout(() => refresh(true), 800); }
+}
+
+// ---------- shutdown / restart: the PC waits 30 s, until then it can be cancelled here
+let pwrKind = null, pwrEnd = 0, pwrTimer = null;
+function setPower(kind, secs) {
+  clearInterval(pwrTimer);
+  pwrKind = kind || null;
+  if (!pwrKind) { pwrEnd = 0; $('pwrBanner').classList.add('hidden'); return; }
+  pwrEnd = Date.now() + (secs || 0) * 1000;
+  const re = pwrKind === 'restart';
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((pwrEnd - Date.now()) / 1000));
+    $('pwrNum').textContent = left;
+    $('pwrText').textContent = left > 0
+      ? (re ? 'Sekunden bis zum Neustart' : 'Sekunden bis zum Herunterfahren')
+      : (re ? 'PC startet neu …' : 'PC fährt herunter …');
+    $('btnPwrCancel').disabled = left <= 0;
+    if (left <= 0) clearInterval(pwrTimer);
+  };
+  $('pwrBanner').classList.remove('hidden');
+  tick();
+  pwrTimer = setInterval(tick, 1000);
+}
+async function power(kind) {
+  const restart = kind === 'restart';
+  const ok = await ask(restart ? 'PC neu starten?' : 'PC herunterfahren?',
+    'Der PC ' + (restart ? 'startet in 30 Sekunden neu' : 'fährt in 30 Sekunden herunter') +
+    '. Bis dahin kannst du hier abbrechen. Danach werden offene Programme geschlossen – Ungespeichertes geht verloren.' +
+    (restart ? ' Nach dem Neustart musst du dich einmal am PC anmelden, erst dann geht Entsperren per Handy wieder.' : ''),
+    restart ? 'Neu starten' : 'Herunterfahren', true);
+  if (!ok) return;
+  const d = await action($(restart ? 'btnRestart' : 'btnShutdown'), { cmd: 'power', action: kind }, 'Angefordert');
+  if (d) setPower(d.power, d.powerIn);
+}
+
+// ---------- app update from the paired PC (checked on every open)
+let updChecked = false;
+async function checkUpdate() {
+  if (updChecked) return;
+  updChecked = true;
+  try {
+    const me = await FS.call('version');
+    $('verInfo').textContent = 'App-Version ' + me.name + '.';
+    const info = await req({ cmd: 'update-info' }, true);
+    if (info.code > me.code) {
+      $('updText').textContent = 'Neue App-Version ' + info.name + ' ist auf dem PC bereit (du hast ' + me.name + ').';
+      $('upd').classList.remove('hidden');
+    }
+  } catch (e) { updChecked = false; } // older PC program or not reachable: try again next time
+}
+function updReset() { const b = $('btnUpd'); b.textContent = 'Jetzt aktualisieren'; b.disabled = false; }
+$('btnUpd').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  const b = $('btnUpd'); b.disabled = true; b.textContent = 'Lade Update …';
+  try {
+    let r = await FS.call('update');
+    if (r.needAuth) { if (!(await auth())) throw new Error('Nicht bestätigt.'); r = await FS.call('update'); }
+    if (!r.ok) throw new Error(r.err || 'Update fehlgeschlagen');
+    b.textContent = 'Wird installiert …';
+    $('updText').textContent = 'Geprüft und an Android übergeben. Falls Android fragt: „Aktualisieren“ tippen.';
+  } catch (e) { toast(e.message, true); updReset(); }
+  finally { busy = false; }
+};
+
+// ---------- apps
+function starIcon() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('width', '22'); s.setAttribute('height', '22');
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-star');
+  s.append(u); return s;
+}
+async function loadApps() {
+  $('appList').replaceChildren(el('div', 'empty', 'Lade Programme …'));
+  try { apps = (await req({ cmd: 'apps' })).apps || []; appsLoaded = true; renderApps(); }
+  catch (e) { $('appList').replaceChildren(el('div', 'empty warn', e.message)); }
+}
+function renderApps() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = $('appList'); list.replaceChildren();
+  const match = apps.filter(a => !q || a.name.toLowerCase().includes(q));
+  const favs = match.filter(a => fav.has(a.id)), rest = match.filter(a => !fav.has(a.id));
+  const add = (title, arr) => {
+    if (!arr.length) return;
+    list.append(el('div', 'group', title));
+    arr.slice(0, 300).forEach(a => {
+      const row = el('div', 'row');
+      const name = el('div', 'name', a.name);
+      const star = el('button', 'star' + (fav.has(a.id) ? ' on' : ''));
+      star.setAttribute('aria-label', fav.has(a.id) ? 'Aus Favoriten entfernen' : 'Zu Favoriten');
+      star.append(starIcon());
+      star.onclick = ev => { ev.stopPropagation(); fav.has(a.id) ? fav.delete(a.id) : fav.add(a.id); localStorage.setItem('fav', JSON.stringify([...fav])); renderApps(); };
+      const open = el('button', 'go', 'Öffnen');
+      open.onclick = () => action(open, { cmd: 'launch', id: a.id }, '„' + a.name + '“ wird geöffnet');
+      row.append(star, name, open);
+      list.append(row);
+    });
+  };
+  add('Favoriten', favs);
+  add(q ? 'Treffer' : 'Alle Programme', rest);
+  if (!match.length) list.append(el('div', 'empty', q ? 'Kein Programm heißt so.' : 'Keine Programme gefunden.'));
+}
+
+// ---------- windows
+async function loadWins() {
+  const box = $('winList');
+  box.replaceChildren(el('div', 'empty', 'Lade Fenster …'));
+  try {
+    const w = (await req({ cmd: 'windows' })).windows || [];
+    box.replaceChildren();
+    if (!w.length) box.append(el('div', 'empty', 'Am PC ist gerade kein Fenster offen.'));
+    w.forEach(x => {
+      const d = el('div', 'win');
+      d.append(el('div', 'name', x.title), el('div', 'small', x.app));
+      const acts = el('div', 'acts');
+      const mk = (label, cmd, msg, confirmText, cls) => {
+        const b = el('button', cls || null, label);
+        b.onclick = async () => {
+          if (confirmText && !(await ask(label + '?', confirmText, label))) return;
+          await action(b, { cmd, h: x.h }, msg);
+          if (cmd !== 'focus') loadWins();
+        };
+        acts.append(b);
+      };
+      mk('Nach vorne', 'focus', 'Fenster nach vorne geholt');
+      mk('Minimieren', 'minimize', 'Minimiert');
+      mk('Schließen', 'close', 'Schließen angefordert', '„' + x.title + '“ schließen? Ungespeichertes fragt das Programm selbst nach.', 'danger');
+      d.append(acts);
+      box.append(d);
+    });
+  } catch (e) { box.replaceChildren(el('div', 'empty warn', e.message)); }
+}
+
+function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); apps = []; appsLoaded = false; }
+
+// ---------- wiring
+let curTab = 'pPc';
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
+  curTab = b.dataset.tab;
+  document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === b));
+  ['pPc', 'pApps', 'pWins', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
+  window.scrollTo(0, 0);
+  if (curTab === 'pWins') loadWins();
+  if (curTab === 'pApps' && !appsLoaded) loadApps();
+});
+$('search').oninput = renderApps;
+$('btnRefresh').onclick = () => { refresh(); if (curTab === 'pWins') loadWins(); else if (curTab === 'pApps') loadApps(); };
+$('btnMain').onclick = () => {
+  const mode = $('btnMain').dataset.mode;
+  if (mode === 'lock') action($('btnMain'), { cmd: 'lock' }, 'PC gesperrt');
+  else if (mode === 'unlock') { $('pinIn').value = ''; $('pinDlg').classList.remove('hidden'); $('pinIn').focus(); }
+  else if (mode === 'retry') refresh();
+};
+$('btnRestart').onclick = () => power('restart');
+$('btnShutdown').onclick = () => power('shutdown');
+$('btnPwrCancel').onclick = async () => {
+  const d = await action($('btnPwrCancel'), { cmd: 'power', action: 'cancel' }, 'Abgebrochen');
+  if (d) setPower(null);
+};
+function closePin() { $('pinIn').value = ''; $('pinDlg').classList.add('hidden'); }
+
+// own yes/no sheet: window.confirm() does nothing inside the Android WebView (always "no")
+let askResolve = null;
+function ask(title, text, yesLabel, danger) {
+  askDone(false);
+  $('askTitle').textContent = title;
+  $('askText').textContent = text;
+  const y = $('askYes');
+  y.textContent = yesLabel || 'OK';
+  y.className = danger ? 'danger fill' : 'primary';
+  $('askDlg').classList.remove('hidden');
+  return new Promise(r => { askResolve = r; });
+}
+function askDone(v) {
+  $('askDlg').classList.add('hidden');
+  const r = askResolve; askResolve = null;
+  if (r) r(v);
+}
+$('askYes').onclick = () => askDone(true);
+$('askNo').onclick = () => askDone(false);
+$('askDlg').onclick = e => { if (e.target === $('askDlg')) askDone(false); };
+$('pinDlg').onclick = e => { if (e.target === $('pinDlg')) closePin(); };
+function submitPin() {
+  const pw = $('pinIn').value;
+  if (!pw) { $('pinIn').focus(); return; }
+  closePin();
+  action($('btnMain'), { cmd: 'unlock', pw }, 'PC entsperrt');
+}
+$('pinOk').onclick = submitPin;
+$('pinCancel').onclick = closePin;
+$('pinIn').onkeydown = e => { if (e.key === 'Enter') submitPin(); };
+$('btnAuth').onclick = () => FS.call('auth');
+
+$('code').oninput = e => {
+  const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+  e.target.value = raw.match(/.{1,4}/g)?.join('-') || '';
+};
+$('btnPair').onclick = async () => {
+  const b = $('btnPair'); b.disabled = true; b.textContent = 'Kopple …';
+  $('hLan').value = normHost($('hLan').value); $('hTs').value = normHost($('hTs').value);
+  const hosts = [$('hLan').value, $('hTs').value].filter(Boolean);
+  const r = await FS.call('pair', { hosts, code: $('code').value, name: $('devName').value });
+  b.disabled = false; b.textContent = 'Koppeln';
+  if (!r.ok) { toast(r.err, true); return; }
+  $('code').value = '';
+  toast(r.strongbox ? 'Gekoppelt – Schlüssel im Sicherheitschip' : 'Gekoppelt – Schlüssel im Hardware-Schlüsselspeicher');
+  await init();
+};
+$('btnHosts').onclick = async () => {
+  $('sLan').value = normHost($('sLan').value); $('sTs').value = normHost($('sTs').value);
+  const r = await FS.call('hosts', { hosts: [$('sLan').value, $('sTs').value].filter(Boolean) });
+  toast(r.ok ? 'Adressen gespeichert' : r.err, !r.ok);
+};
+$('btnUnpair').onclick = async () => {
+  if (!(await ask('Entkoppeln?', 'Dieses Handy wirklich vom PC entkoppeln? Danach musst du es am PC neu koppeln.', 'Entkoppeln', true))) return;
+  await FS.call('unpair'); clearLists(); await init();
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
+
+async function init() {
+  state = await FS.call('state');
+  const hs = state.hosts || [];
+  const isTs = h => /^100\./.test(h) || /^fd7a:/i.test(h) || /\.ts\.net$/i.test(h);
+  const lan = hs.find(h => !isTs(h)) || '', ts = hs.find(isTs) || '';
+  $('sLan').value = $('hLan').value = lan || $('hLan').value;
+  $('sTs').value = $('hTs').value = ts || $('hTs').value;
+  if (!$('devName').value) $('devName').value = state.name || 'Handy';
+  $('secWarn').classList.toggle('hidden', state.secure);
+  $('secInfo').textContent = 'Die Schlüssel liegen ' + (state.strongbox ? 'im Sicherheitschip (StrongBox)' : 'im Hardware-Schlüsselspeicher') +
+    ', lassen sich nicht auslesen und sind nur nach Fingerabdruck oder PIN nutzbar.';
+  if (!state.paired) { show('vSetup'); return; }
+  if (state.pc) $('pcName').textContent = state.pc;
+  authed = state.authed;
+  if (authed) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
+  else show('vLock');
+}
+clearInterval(timer);
+timer = setInterval(() => refresh(true), 6000);
+init();
+</script>
+</body>
+</html>
