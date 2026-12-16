@@ -503,7 +503,7 @@ namespace FernSperre
                     PowerState(out pk, out left);
                     return Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
                         "unlock", Store.S.UnlockEnabled && Store.S.Cred != null && Store.S.PinHash != null, "remote", Store.S.RemoteEnabled,
-                        "device", dev.Name, "power", pk, "powerIn", left);
+                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets());
                 }
 
                 case "power":
@@ -678,6 +678,57 @@ namespace FernSperre
             }
             catch { }
             return list;
+        }
+
+        // ------------------------------------------------------------------ wake-on-LAN
+        // What the phone needs to switch this PC on again: MAC, address and broadcast of every wired adapter
+        // in the home network. Wi-Fi and virtual adapters (Hyper-V, VPN, Tailscale) never wake a PC that is off.
+        static readonly object wakeLock = new object();
+        static List<Dictionary<string, object>> wakeList;
+        static DateTime wakeUntil;
+
+        public static List<Dictionary<string, object>> WakeTargets()
+        {
+            lock (wakeLock)
+            {
+                if (wakeList != null && DateTime.UtcNow < wakeUntil) return wakeList;
+                var list = new List<Dictionary<string, object>>();
+                try
+                {
+                    foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                    {
+                        if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                        var t = ni.NetworkInterfaceType;
+                        if (t != NetworkInterfaceType.Ethernet && t != NetworkInterfaceType.GigabitEthernet &&
+                            t != NetworkInterfaceType.FastEthernetT && t != NetworkInterfaceType.FastEthernetFx) continue;
+                        if (Regex.IsMatch(ni.Description + " " + ni.Name,
+                                "virtual|hyper-v|vethernet|vmware|virtualbox|tap-|tailscale|wintun|wireguard|vpn|bluetooth|loopback",
+                                RegexOptions.IgnoreCase)) continue;
+                        byte[] mac = ni.GetPhysicalAddress().GetAddressBytes();
+                        if (mac.Length != 6 || mac.All(x => x == 0) || (mac[0] & 1) != 0) continue;
+                        foreach (var a in ni.GetIPProperties().UnicastAddresses)
+                        {
+                            var ip = a.Address;
+                            if (ip.AddressFamily != AddressFamily.InterNetwork || !AllowedAddress(ip, false)) continue;
+                            byte[] b = ip.GetAddressBytes();
+                            if (b[0] == 100) continue; // Tailscale: the packet has to come from the home network
+                            byte[] m = a.IPv4Mask == null ? null : a.IPv4Mask.GetAddressBytes();
+                            if (m == null || m.Length != 4 || m.All(x => x == 0)) m = new byte[] { 255, 255, 255, 0 };
+                            int prefix = 0;
+                            foreach (byte x in m) for (int i = 7; i >= 0; i--) if ((x >> i & 1) == 1) prefix++;
+                            var bc = new byte[4];
+                            for (int i = 0; i < 4; i++) bc[i] = (byte)(b[i] | ~m[i]);
+                            list.Add(Json.Obj("mac", BitConverter.ToString(mac).Replace("-", ""), "ip", ip.ToString(),
+                                              "bc", new IPAddress(bc).ToString(), "prefix", prefix));
+                            break;
+                        }
+                    }
+                }
+                catch { }
+                wakeList = list;
+                wakeUntil = DateTime.UtcNow.AddSeconds(60);
+                return list;
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 # FernSperre
 
-**Den Windows-PC mit dem Android-Handy sperren, entsperren, herunterfahren und fernsteuern – im Heimnetz und von unterwegs.**
+**Den Windows-PC mit dem Android-Handy sperren, entsperren, starten, herunterfahren und fernsteuern – im Heimnetz und von unterwegs.**
 
 FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) und einer App für das Handy (Android 11 oder neuer). Nach dem einmaligen Koppeln steuert das Handy den PC über eine verschlüsselte Verbindung. Ein Server im Internet, ein Konto oder ein Abo braucht es nicht.
 
@@ -37,6 +37,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 | **Sperren** | Der PC zeigt sofort den Sperrbildschirm (wie Windows-Taste + L). |
 | **Entsperren** | Echtes Entsperren über den Windows-Sperrbildschirm. Vorher fragt die App ein eigenes Entsperr-Passwort ab. |
 | **Neustart / Herunterfahren** | Der PC startet nach 30 Sekunden neu oder fährt herunter. Bis dahin lässt es sich in der App abbrechen. |
+| **PC starten** | Ist der PC aus, schickt die App ein Startsignal (Wake-on-LAN) ins WLAN und der PC geht an. Braucht ein LAN-Kabel am PC. |
 | **Programme öffnen** | Alles, was im Startmenü steht. Favoriten lassen sich mit einem Stern oben anheften. |
 | **Fenster steuern** | Offene Fenster nach vorne holen, minimieren oder schließen. |
 | **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
@@ -57,6 +58,7 @@ Dazu kommt am PC eine Verwaltung: Handys koppeln und entfernen, Passwörter fest
   <img src="docs/bilder/handy-frage.png" width="200" alt="Rückfrage vor dem Neustart">
 </p>
 <p>
+  <img src="docs/bilder/handy-aus.png" width="200" alt="PC ist aus: PC starten">
   <img src="docs/bilder/handy-koppeln.png" width="200" alt="Mit dem PC koppeln">
   <img src="docs/bilder/handy-einstellungen.png" width="200" alt="Einstellungen">
 </p>
@@ -126,7 +128,7 @@ Am Handy **Sperren** tippen: der PC sperrt sich. Dann **Entsperren** tippen und 
 
 Unten gibt es vier Bereiche:
 
-- **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Darunter **Neustart** und **Herunterfahren**.
+- **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
 - **Programme** listet alle Programme aus dem Startmenü, mit Suche und Favoriten.
 - **Fenster** zeigt die offenen Fenster mit **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
 - **Einstellungen** enthält die PC-Adressen, wo die Schlüssel liegen, die App-Version und **Entkoppeln**.
@@ -140,6 +142,24 @@ Die App fragt beim Öffnen nach Fingerabdruck oder PIN, und spätestens alle 2 M
 3. Danach schließt Windows offene Programme. Ungespeichertes geht dabei verloren.
 
 Nach einem Neustart muss sich jemand einmal am PC anmelden. Erst dann geht Entsperren per Handy wieder, weil es eine angemeldete, gesperrte Sitzung braucht. Sperren, Programme und der Status gehen erst wieder, wenn jemand angemeldet ist.
+
+### PC starten
+
+Ist der PC aus, zeigt die App **Keine Verbindung** und den Knopf **PC starten**. Ein Tipp schickt das Startsignal ins WLAN, ein „Magic Packet“ (Wake-on-LAN). Die Netzwerkkarte des ausgeschalteten PCs wartet genau darauf und schaltet ihn ein. Die App zeigt **Startet …** und verbindet sich von selbst, sobald Windows läuft. Meldet sich der PC nach gut 2 Minuten nicht, sagt die App das.
+
+Was es dafür braucht:
+
+- Der PC hängt per **LAN-Kabel** am Router. Über WLAN wacht fast kein PC auf.
+- Im **BIOS/UEFI** ist „Wake on LAN“ bzw. „Power On By PCI-E“ an und „ErP“/„EuP“ aus.
+- In Windows ist bei der Netzwerkkarte (*Geräte-Manager → Netzwerkadapter → Eigenschaften → Erweitert*) „Bei Magic Packet aufwecken“ an, bei manchen Karten zusätzlich „Wake-On-Lan herunterfahren“.
+- Die App hat den PC einmal erreicht, während er an war. Dabei merkt sie sich seine Netzwerkkarte.
+- Das Handy ist **im selben WLAN** wie der PC.
+
+Testen ohne FernSperre: PC herunterfahren und in der Oberfläche des Routers „Computer starten“ wählen, bei einer FRITZ!Box unter *Heimnetz → Netzwerk → PC bearbeiten*. Geht der PC an, klappt es auch mit der App.
+
+**Von unterwegs** geht das so nicht: Ist der PC aus, läuft auch Tailscale nicht, und das Startsignal kommt nicht über das Internet. Dafür gibt es die App des Routers, bei einer FRITZ!Box die MyFRITZ!App (*Heimnetz → Gerät → Starten*). Sobald der PC läuft, übernimmt FernSperre über Tailscale.
+
+Nach dem Starten muss sich jemand einmal am PC anmelden, genau wie nach einem Neustart.
 
 ### Die Verwaltung am PC
 
@@ -188,6 +208,7 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 - **Prozesse prüfen einander:** Hintergrundprogramm, Verwaltung und Anmeldebaustein reden nur über Named Pipes und prüfen jeweils, dass am anderen Ende der echte Dienst sitzt.
 - **Programme öffnen** heißt nur: Einträge aus dem Startmenü. Beliebige Befehle sind nicht möglich.
 - **Protokoll:** Alles wird mitgeschrieben und ist in der Verwaltung zu sehen. Warnungen erscheinen zusätzlich als Hinweis am PC.
+- **PC starten** ist bewusst einfach: Das Startsignal ist ein normales Wake-on-LAN-Paket ohne Geheimnis. Jeder im selben Heimnetz könnte den PC damit einschalten, mehr aber nicht. Zugriff gibt es danach trotzdem nur mit Kopplung, und anmelden muss man sich am PC selbst. Die App sendet das Signal nur nach Fingerabdruck oder PIN und nur ins lokale Netz.
 
 ### Handy
 
@@ -221,7 +242,7 @@ flowchart LR
 - **Hintergrundprogramm** (`pc/Agent.cs`): Schloss im Infobereich. Es führt nur aus, was der Dienst verlangt: Programme starten, Fenster auflisten, nach vorne holen, minimieren, schließen, Hinweise zeigen.
 - **Anmeldebaustein** (`cp/FernSperreCP.cpp`): ein Credential Provider (V2), den Windows im Sperrbildschirm lädt. Beim Entsperren bekommt er vom Dienst Benutzer, SID und Passwort, prüft Sitzung und Konto und übergibt die Anmeldung an Windows. Diagnose steht in der Ereignisanzeige (siehe unten).
 - **Verwaltung und Einrichtung** (`pc/Admin.cs`, `pc/Setup.cs`): eine einzige EXE, die sich selbst installiert. Die DLL des Anmeldebausteins und die passende Handy-App sind in der EXE eingebettet.
-- **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore und `Updater.java` installiert Updates vom PC.
+- **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore, `Updater.java` installiert Updates vom PC und `Wake.java` baut und sendet das Startsignal. Welche Netzwerkkarte geweckt werden muss, meldet der Dienst bei jeder Statusabfrage (MAC, Adresse, Netzmaske der LAN-Karten).
 
 ---
 
@@ -246,6 +267,7 @@ flowchart LR
 | **Windows hat das Passwort abgelehnt** beim Entsperren | Windows-Passwort geändert? In der Verwaltung neu hinterlegen. |
 | **Falsches Entsperr-Passwort / Pause / abgeschaltet** | Pause abwarten. Vergessen? In der Verwaltung neu festlegen und „Entsperren per Handy“ wieder erlauben. |
 | **Entsperren tut nichts** | PC einmal neu starten. Den „nur Windows Hello“-Schalter (siehe oben) ausschalten. In der Ereignisanzeige nachsehen (unten). |
+| **PC starten tut nichts** | Hängt der PC am LAN-Kabel? Ist das Handy im selben WLAN? Klappt „Computer starten“ in der Router-Oberfläche? Wenn nicht: BIOS-Einstellung und Netzwerkkarte prüfen (siehe [PC starten](#pc-starten)). Bei manchen PCs hilft es, den Windows-Schnellstart auszuschalten (*Systemsteuerung → Energieoptionen → Auswählen, was beim Drücken von Netzschaltern geschehen soll → Schnellstart aktivieren*). |
 | **Fenster lässt sich nicht schließen** | Das Fenster läuft mit Adminrechten. Windows lässt ein normales Programm nicht an solche Fenster heran. |
 | **Zugriff verweigert** | Das Handy wurde am PC entfernt. In der App entkoppeln und neu koppeln. |
 
@@ -312,7 +334,7 @@ Reihenfolge im Skript: erst die DLL, dann das Programmsymbol, dann (mit `-Apk`) 
 
 | Test | Was er prüft | Aufruf |
 |---|---|---|
-| **Protokoll** (`test/TestClient.java`) | Koppeln, Verschlüsselung, falsche Schlüssel und gefälschte Antworten, Sperren, Entsperr-Passwort samt Pause, Programme, Fenster, Herunterfahren mit Abbrechen und das App-Update, gegen einen Testserver | siehe unten |
+| **Protokoll** (`test/TestClient.java`) | Koppeln, Verschlüsselung, falsche Schlüssel und gefälschte Antworten, Sperren, Entsperr-Passwort samt Pause, Programme, Fenster, Herunterfahren mit Abbrechen, das Startsignal (Aufbau, Ablehnung falscher Ziele, Senden und Empfangen) und das App-Update, gegen einen Testserver | siehe unten |
 | **Anmeldebaustein** (`test/cp_harness.cpp`) | Lädt die DLL wie Windows: beide Szenarien, V2-Schnittstellen, SID, Ablehnungen und das Protokoll FSU2 | mit clang bauen und starten |
 | **Oberfläche** (`test/make-preview.ps1`) | Erzeugt `test/ui-vorschau.html`: die echte App-Oberfläche mit gespielter Gegenstelle, im Browser bedienbar | `powershell -File test\make-preview.ps1` |
 
@@ -321,11 +343,11 @@ Protokolltest gegen den eingebauten Testserver (nur Loopback, Port 47812, sperrt
 ```powershell
 $exe = "..\FernSperre\FernSperre.exe"
 Start-Process $exe "/testserver $env:TEMP\fstest Geheim-42"
-javac -encoding UTF-8 -d $env:TEMP\fsjava android\app\src\main\java\de\notnixxus\fernsperre\Proto.java test\TestClient.java
+javac -encoding UTF-8 -d $env:TEMP\fsjava android\app\src\main\java\de\notnixxus\fernsperre\Proto.java android\app\src\main\java\de\notnixxus\fernsperre\Wake.java test\TestClient.java
 java -cp $env:TEMP\fsjava TestClient (Get-Content $env:TEMP\fstest\code.txt)
 ```
 
-Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#programme`, `#koppeln`.
+Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#aus`, `#startet`, `#programme`, `#koppeln`.
 
 ---
 
@@ -349,7 +371,7 @@ FernSperre-Quellcode/
 ├─ android/                   App (Java + WebView, ohne Fremdbibliotheken, minSdk 30)
 │  └─ app/src/main/
 │     ├─ assets/index.html    gesamte Oberfläche
-│     └─ java/…/fernsperre/   MainActivity, Proto, KeyVault, Updater, UpdateReceiver
+│     └─ java/…/fernsperre/   MainActivity, Proto, KeyVault, Updater, UpdateReceiver, Wake
 ├─ test/                      Protokolltest, DLL-Test, Vorschau
 └─ docs/bilder/               Bilder für diese Anleitung
 ```
@@ -359,7 +381,8 @@ FernSperre-Quellcode/
 ## Grenzen
 
 - **Nur Windows 10/11 (x64) und Android 11 oder neuer.**
-- **Nach einem Neustart** muss sich einmal jemand am PC anmelden, bevor Entsperren per Handy wieder geht.
+- **Nach einem Neustart oder dem Starten** muss sich einmal jemand am PC anmelden, bevor Entsperren per Handy wieder geht.
+- **PC starten** braucht ein LAN-Kabel am PC und klappt nur aus demselben WLAN. Von unterwegs startet man den PC über die App des Routers.
 - **Fenster von Programmen mit Adminrechten** lassen sich nicht schließen oder nach vorne holen. Windows schützt sie vor normalen Programmen.
 - **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
 - **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
