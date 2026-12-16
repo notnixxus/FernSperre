@@ -131,7 +131,7 @@ Unten gibt es vier Bereiche:
 - **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
 - **Programme** listet alle Programme aus dem Startmenü, mit Suche und Favoriten.
 - **Fenster** zeigt die offenen Fenster mit **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
-- **Einstellungen** enthält die PC-Adressen, wo die Schlüssel liegen, die App-Version und **Entkoppeln**.
+- **Einstellungen** enthält die PC-Adressen, ob **PC starten** bereit ist, wo die Schlüssel liegen, die App-Version und **Entkoppeln**.
 
 Die App fragt beim Öffnen nach Fingerabdruck oder PIN, und spätestens alle 2 Minuten wieder.
 
@@ -154,6 +154,8 @@ Was es dafür braucht:
 - In Windows ist bei der Netzwerkkarte (*Geräte-Manager → Netzwerkadapter → Eigenschaften → Erweitert*) „Bei Magic Packet aufwecken“ an, bei manchen Karten zusätzlich „Wake-On-Lan herunterfahren“.
 - Die App hat den PC einmal erreicht, während er an war. Dabei merkt sie sich seine Netzwerkkarte.
 - Das Handy ist **im selben WLAN** wie der PC.
+
+Ob die App den PC starten kann, steht unter **Einstellungen → PC starten**: **Bereit** (mit der MAC-Adresse der LAN-Karte), **Noch nicht bereit** (die App hat den PC seit dem Update noch nicht erreicht) oder **Nicht möglich** (der PC hat keine LAN-Karte gemeldet).
 
 Testen ohne FernSperre: PC herunterfahren und in der Oberfläche des Routers „Computer starten“ wählen, bei einer FRITZ!Box unter *Heimnetz → Netzwerk → PC bearbeiten*. Geht der PC an, klappt es auch mit der App.
 

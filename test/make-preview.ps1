@@ -10,13 +10,13 @@ $mock = @'
 window.__errs = []; window.__sent = []; window.confirm = () => false; window.addEventListener('error', e => window.__errs.push(e.message));
 const mode = location.hash.slice(1) || 'main';
 window.__st = { pc: 'MEIN-PC', locked: mode === 'gesperrt' || mode === 'pin',unlock: true, remote: true, agent: true };
-window.__upd = mode === 'update' ? 11 : 10; window.__off = ['offline', 'aus', 'startet'].includes(mode); window.__boot = 0;
+window.__upd = mode === 'update' ? 12 : 11; window.__off = ['offline', 'aus', 'startet'].includes(mode); window.__boot = 0;
 window.__pw = mode === 'countdown' ? 'shutdown' : null;
 if (mode === 'programme') m.fav = JSON.stringify(['a1', 'a2']);
 window.FSN = { call(id, m, arg) { const reply = r => setTimeout(() => FS.cb(id, JSON.stringify(r)), 30);
   const data = d => reply({ ok: true, data: JSON.stringify(Object.assign({ ok: true }, d)) });
-  if (m === 'state') return reply({ ok: true, paired: mode !== 'koppeln', authed: mode !== 'appsperre' && mode !== 'koppeln', secure: true, hosts: mode === 'koppeln' ? [] : ['192.168.178.20', '100.101.102.103'], pc: 'MEIN-PC', name: 'Pixel 9', strongbox: true, wake: mode !== 'offline' });
-  if (m === 'version') return reply({ ok: true, code: 10, name: '1.9' });
+  if (m === 'state') return reply({ ok: true, paired: mode !== 'koppeln', authed: mode !== 'appsperre' && mode !== 'koppeln', secure: true, hosts: mode === 'koppeln' ? [] : ['192.168.178.20', '100.101.102.103'], pc: 'MEIN-PC', name: 'Pixel 9', strongbox: true, wake: mode !== 'offline', wakeMacs: mode !== 'offline' ? ['0A1B2C3D4E5F'] : [] });
+  if (m === 'version') return reply({ ok: true, code: 11, name: '1.9.1' });
   if (m === 'wake') { window.__sent.push('wake'); window.__boot = Date.now() + 7000; return reply({ ok: true, sent: 12, sameNet: true }); }
   if (m === 'auth') return setTimeout(() => FS.onAuth(true), 50);
   if (m === 'update') { setTimeout(() => FS.onUpd(42), 200); return setTimeout(() => reply({ ok: true }), 600); }

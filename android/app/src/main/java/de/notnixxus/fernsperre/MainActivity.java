@@ -252,7 +252,17 @@ public class MainActivity extends Activity {
                 r.put("pc", prefs.getString("pcName", ""));
                 r.put("name", prefs.getString("name", Build.MODEL));
                 r.put("strongbox", prefs.getBoolean("strongbox", false));
-                r.put("wake", prefs.getString("wake", null) != null);
+                String wr = prefs.getString("wake", null);
+                r.put("wake", wr != null);
+                JSONArray macs = new JSONArray(); // shown in the settings, so the user can see "PC starten" is ready
+                if (wr != null) {
+                    JSONArray wa = new JSONArray(wr);
+                    for (int i = 0; i < wa.length(); i++) {
+                        JSONObject t = wa.optJSONObject(i);
+                        if (t != null && t.optString("mac", "").matches("[0-9A-Fa-f]{12}")) macs.put(t.optString("mac"));
+                    }
+                }
+                r.put("wakeMacs", macs);
                 return r.toString();
             }
             case "pair": {
