@@ -31,6 +31,7 @@ namespace FernSperre
         public string PcId { get; set; }
         public bool RemoteEnabled { get; set; }
         public bool UnlockEnabled { get; set; }
+        public bool LiveOff { get; set; } // live picture of windows forbidden (Verwaltung)
         public Cred Cred { get; set; }
         public List<Device> Devices { get; set; }
         // own unlock password (PBKDF2-SHA256), asked by the app before every unlock

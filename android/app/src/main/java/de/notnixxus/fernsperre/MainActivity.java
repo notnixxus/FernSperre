@@ -106,6 +106,27 @@ public class MainActivity extends Activity {
         if (paired() && !authed && !prompting && !askingPerm) prompt();
     }
 
+    private boolean backHooked;
+    private Object backCb; // android.window.OnBackInvokedCallback (API 33+)
+
+    private void setBackHook(boolean on) {
+        if (on == backHooked) return;
+        backHooked = on;
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (backCb == null) backCb = (android.window.OnBackInvokedCallback) () -> js("FS.onBack()");
+            android.window.OnBackInvokedCallback cb = (android.window.OnBackInvokedCallback) backCb;
+            if (on) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            else getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(cb);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() { // Android 11 and 12 only; newer versions use the callback above
+        if (backHooked) js("FS.onBack()");
+        else super.onBackPressed();
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
@@ -326,6 +347,12 @@ public class MainActivity extends Activity {
                     }
                     throw e;
                 }
+                return r.toString();
+            }
+            case "back": { // the page has an overlay open (live view): back closes it instead of the app
+                boolean on = "1".equals(arg);
+                runOnUiThread(() -> setBackHook(on));
+                r.put("ok", true);
                 return r.toString();
             }
             case "version": {

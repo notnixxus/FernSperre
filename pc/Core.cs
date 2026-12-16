@@ -503,7 +503,7 @@ namespace FernSperre
                     PowerState(out pk, out left);
                     return Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
                         "unlock", Store.S.UnlockEnabled && Store.S.Cred != null && Store.S.PinHash != null, "remote", Store.S.RemoteEnabled,
-                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets());
+                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets(), "live", !Store.S.LiveOff);
                 }
 
                 case "power":
@@ -564,8 +564,48 @@ namespace FernSperre
                     if (cmd == "close") Log.W(dev.Name + ": Fenster schließen " + (res.Str("title") ?? ""));
                     return res;
                 }
+
+                case "shot":
+                    return LiveShot(dev, req, ip);
             }
             return Json.Err("Unbekannter Befehl.");
+        }
+
+        // live view: the person at the PC learns when a phone starts watching a window (again after a pause of 60 s)
+        readonly Dictionary<string, long> liveSeen = new Dictionary<string, long>();
+
+        Dictionary<string, object> LiveShot(Device dev, Dictionary<string, object> req, IPAddress ip)
+        {
+            if (Store.S.LiveOff) return Json.Err("Live-Ansicht ist am PC ausgeschaltet (Verwaltung).");
+            long? h = req.Long("h");
+            if (h == null) return Json.Err("Ungültiges Fenster.");
+            if (host.Locked() == true) return Json.Ok("state", "locked");
+            string prev = req.Str("prev");
+            if (prev != null && !Regex.IsMatch(prev, "^[0-9a-f]{16}$")) prev = null;
+            var res = Agent(Json.Obj("op", "shot", "h", h.Value, "w", req.Long("w") ?? 720, "q", req.Long("q") ?? 60, "prev", prev));
+            if (res.Bool("ok") == true && res.Str("state") != "same")
+            {
+                string key = dev.Id + ":" + h.Value;
+                long now = K.NowMs();
+                bool fresh;
+                lock (liveSeen)
+                {
+                    long last;
+                    fresh = !liveSeen.TryGetValue(key, out last) || now - last > 60000;
+                    liveSeen[key] = now;
+                    if (liveSeen.Count > 200)
+                        foreach (var k in liveSeen.Where(x => now - x.Value > 60000).Select(x => x.Key).ToList()) liveSeen.Remove(k);
+                }
+                if (fresh)
+                {
+                    string title = res.Str("title") ?? "";
+                    Log.W(dev.Name + " (" + ip + "): Live-Ansicht von „" + title + "“");
+                    NotifyAsync(dev.Name + " sieht sich „" + (title.Length > 60 ? title.Substring(0, 60) + "…" : title) + "“ live an.");
+                }
+            }
+            else if (res.Bool("ok") == true)
+                lock (liveSeen) liveSeen[dev.Id + ":" + h.Value] = K.NowMs();
+            return res;
         }
 
         void PowerState(out string kind, out int secondsLeft)

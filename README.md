@@ -40,6 +40,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 | **PC starten** | Ist der PC aus, schickt die App ein Startsignal (Wake-on-LAN) ins WLAN und der PC geht an. Braucht ein LAN-Kabel am PC. |
 | **Programme öffnen** | Alles, was im Startmenü steht. Favoriten lassen sich mit einem Stern oben anheften. |
 | **Fenster steuern** | Offene Fenster nach vorne holen, minimieren oder schließen. |
+| **Live-Ansicht** | Ein offenes Fenster live auf dem Handy ansehen, auch wenn es am PC verdeckt ist. |
 | **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
 | **App aktualisieren** | Die PC-Software bringt die passende App-Version mit. Die App lädt sie mit einem Tipp vom eigenen PC. |
 
@@ -130,7 +131,8 @@ Unten gibt es vier Bereiche:
 
 - **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
 - **Programme** listet alle Programme aus dem Startmenü, mit Suche und Favoriten.
-- **Fenster** zeigt die offenen Fenster mit **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
+- **Fenster** zeigt die offenen Fenster mit **Live**, **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
+- **Live** zeigt das Fenster als Bild, etwa ein- bis zweimal pro Sekunde, nur wenn sich etwas ändert. Antippen vergrößert, Querformat geht auch. Unten sind die drei Fenster-Knöpfe und **Pause**. Bei langsamer Verbindung werden die Bilder von selbst kleiner. Minimierte Fenster zeigen kein Bild (erst **Nach vorne holen**), bei gesperrtem PC auch nicht. Alle 2 Minuten fragt die App erneut nach Fingerabdruck oder PIN.
 - **Einstellungen** enthält die PC-Adressen, ob **PC starten** bereit ist, wo die Schlüssel liegen, die App-Version und **Entkoppeln**.
 
 Die App fragt beim Öffnen nach Fingerabdruck oder PIN, und spätestens alle 2 Minuten wieder.
@@ -168,6 +170,7 @@ Nach dem Starten muss sich jemand einmal am PC anmelden, genau wie nach einem Ne
 - **Fernzugriff** (Schalter oben rechts): aus heißt, kein Handy kann gerade etwas tun. Praktisch, um kurz alles zu stoppen.
 - **Gekoppelte Handys**: koppeln, sehen, wann ein Handy zuletzt da war, und verlorene Handys **entfernen**. Ein entferntes Handy hat sofort keinen Zugriff mehr.
 - **Entsperren per Handy**: Windows-Passwort und Entsperr-Passwort verwalten und das Entsperren erlauben oder verbieten.
+- **Live-Ansicht von Fenstern**: erlauben oder verbieten. Ausgeschaltet zeigt die App den Knopf **Live** nicht mehr.
 - **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung.
 
 ---
@@ -209,6 +212,7 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 - **Verwaltung** und alles, was Rechte ändert (koppeln, Passwörter, entfernen), geht nur mit Adminrechten.
 - **Prozesse prüfen einander:** Hintergrundprogramm, Verwaltung und Anmeldebaustein reden nur über Named Pipes und prüfen jeweils, dass am anderen Ende der echte Dienst sitzt.
 - **Programme öffnen** heißt nur: Einträge aus dem Startmenü. Beliebige Befehle sind nicht möglich.
+- **Live-Ansicht** zeigt immer nur das eine gewählte Fenster, nie den ganzen Bildschirm. Die Bilder laufen über dieselbe verschlüsselte Verbindung. Sobald ein Handy zuschaut, erscheint am PC ein Hinweis und ein Eintrag im Protokoll. Programme, die ihren Inhalt schützen (z. B. manche Passwort-Manager), liefern kein Bild. In der Verwaltung lässt sich die Live-Ansicht ganz abschalten.
 - **Protokoll:** Alles wird mitgeschrieben und ist in der Verwaltung zu sehen. Warnungen erscheinen zusätzlich als Hinweis am PC.
 - **PC starten** ist bewusst einfach: Das Startsignal ist ein normales Wake-on-LAN-Paket ohne Geheimnis. Jeder im selben Heimnetz könnte den PC damit einschalten, mehr aber nicht. Zugriff gibt es danach trotzdem nur mit Kopplung, und anmelden muss man sich am PC selbst. Die App sendet das Signal nur nach Fingerabdruck oder PIN und nur ins lokale Netz.
 
@@ -271,6 +275,7 @@ flowchart LR
 | **Entsperren tut nichts** | PC einmal neu starten. Den „nur Windows Hello“-Schalter (siehe oben) ausschalten. In der Ereignisanzeige nachsehen (unten). |
 | **PC starten tut nichts** | Hängt der PC am LAN-Kabel? Ist das Handy im selben WLAN? Klappt „Computer starten“ in der Router-Oberfläche? Wenn nicht: BIOS-Einstellung und Netzwerkkarte prüfen (siehe [PC starten](#pc-starten)). Bei manchen PCs hilft es, den Windows-Schnellstart auszuschalten (*Systemsteuerung → Energieoptionen → Auswählen, was beim Drücken von Netzschaltern geschehen soll → Schnellstart aktivieren*). |
 | **Fenster lässt sich nicht schließen** | Das Fenster läuft mit Adminrechten. Windows lässt ein normales Programm nicht an solche Fenster heran. |
+| **Live-Ansicht bleibt schwarz** | PC gesperrt, Fenster minimiert, oder das Programm gibt sein Bild nicht heraus (geschützte Inhalte, manche Spiele im Vollbild). |
 | **Zugriff verweigert** | Das Handy wurde am PC entfernt. In der App entkoppeln und neu koppeln. |
 
 **Ereignisanzeige:** *Windows-Protokolle → Anwendung*, Quelle **FernSperre**. Dort schreibt der Anmeldebaustein mit:

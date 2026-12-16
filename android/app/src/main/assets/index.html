@@ -90,6 +90,24 @@
   .win .acts button { flex:1; padding:8px 4px; min-height:38px; font-size:13px; }
   .empty { color:var(--asche); padding:28px 0; text-align:center; }
 
+  /* ---------- Live-Ansicht eines Fensters: Vollbild, Bild oben, Steuerung unten */
+  #liveDlg { position:fixed; inset:0; background:var(--nacht); z-index:9; display:flex; flex-direction:column; }
+  #liveDlg .lhead { display:flex; align-items:center; gap:8px; padding:12px 6px 8px 16px; border-bottom:1px solid var(--fuge); }
+  #liveDlg .lhead .grow { flex:1; min-width:0; }
+  #liveTitle { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #liveMeta { display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--asche); flex:none; }
+  .dot.on { background:var(--kreide); animation:puls 1.6s ease-in-out infinite; }
+  @keyframes puls { 50% { opacity:.25; } }
+  #liveBox { flex:1; min-height:0; overflow:auto; display:flex; align-items:center; justify-content:center; background:#050505; position:relative; }
+  #liveBox.zoom { display:block; }
+  #liveImg { max-width:100%; max-height:100%; display:block; image-rendering:auto; }
+  #liveBox.zoom #liveImg { max-width:none; max-height:none; width:200%; }
+  #liveNote { position:absolute; left:20px; right:20px; top:50%; transform:translateY(-50%); text-align:center; color:var(--asche); }
+  #liveNote button { margin-top:14px; }
+  #liveDlg .acts { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--fuge); }
+  #liveDlg .acts button { padding:8px 2px; min-height:42px; font-size:13px; }
+
   /* ---------- Untere Leiste */
   .tabbar { position:fixed; left:0; right:0; bottom:0; height:var(--bar); display:flex; background:var(--nacht); border-top:1px solid var(--fuge); z-index:5; }
   .tabbar button { flex:1; border:none; border-radius:0; min-height:0; padding:8px 2px 6px; color:var(--asche); font-size:11px;
@@ -107,7 +125,7 @@
   @keyframes hoch { from { transform:translateY(40px); opacity:0; } }
 
   #toast { position:fixed; left:16px; right:16px; bottom:calc(var(--bar) + 14px); background:var(--schiefer2); border:1px solid var(--fuge);
-           border-radius:14px; padding:12px 14px; opacity:0; transform:translateY(12px); transition:.2s; pointer-events:none; z-index:8; }
+           border-radius:14px; padding:12px 14px; opacity:0; transform:translateY(12px); transition:.2s; pointer-events:none; z-index:11; }
   #toast.show { opacity:1; transform:none; }
   #toast.err { border-color:var(--signal); color:#ffd4d4; }
 
@@ -247,6 +265,23 @@
   </div>
 </div>
 
+<div id="liveDlg" class="hidden" role="dialog" aria-label="Live-Ansicht">
+  <div class="lhead">
+    <div class="grow">
+      <div id="liveTitle"></div>
+      <div class="small" id="liveMeta"><span class="dot" id="liveDot"></span><span id="liveInfo"></span></div>
+    </div>
+    <button class="icon" id="liveClose" aria-label="Live-Ansicht schließen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="liveBox"><img id="liveImg" alt=""><div id="liveNote" class="hidden"></div></div>
+  <div class="acts">
+    <button id="livePause">Pause</button>
+    <button id="liveFocus">Nach vorne</button>
+    <button id="liveMin">Minimieren</button>
+    <button id="liveCloseWin" class="danger">Schließen</button>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 
 <script>
@@ -269,7 +304,8 @@ const FS = {
     if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
     else show('vLock');
   },
-  onLock() { authed = false; closePin(); askDone(false); stopWake(); if (state && state.paired) show('vLock'); clearLists(); },
+  onLock() { authed = false; closePin(); askDone(false); stopWake(); liveStop(); if (state && state.paired) show('vLock'); clearLists(); },
+  onBack() { if (!$('askDlg').classList.contains('hidden')) askDone(false); else if (live) liveStop(); },
   onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
   onUpdResult(err) {
     if (err) { toast(err, true); updReset(); }
@@ -569,6 +605,11 @@ async function loadWins() {
         };
         acts.append(b);
       };
+      if (!lastStatus || lastStatus.live !== false) {
+        const lb = el('button', 'primary', 'Live');
+        lb.onclick = () => liveOpen(x);
+        acts.append(lb);
+      }
       mk('Nach vorne', 'focus', 'Fenster nach vorne geholt');
       mk('Minimieren', 'minimize', 'Minimiert');
       mk('Schließen', 'close', 'Schließen angefordert', '„' + x.title + '“ schließen? Ungespeichertes fragt das Programm selbst nach.', 'danger');
@@ -577,6 +618,107 @@ async function loadWins() {
     });
   } catch (e) { box.replaceChildren(el('div', 'empty warn', e.message)); }
 }
+
+// ---------- live view: the PC sends a small picture of the window, only when it changed
+let live = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function liveNote(text, btnLabel, onBtn) {
+  const n = $('liveNote');
+  n.classList.toggle('hidden', !text);
+  n.replaceChildren();
+  if (!text) return;
+  n.append(el('div', null, text));
+  if (btnLabel) { const b = el('button', 'primary', btnLabel); b.onclick = onBtn; n.append(b); }
+}
+function liveInfo(text, on) { $('liveInfo').textContent = text; $('liveDot').className = 'dot' + (on ? ' on' : ''); }
+function liveOpen(win) {
+  liveStop();
+  const maxW = Math.max(480, Math.min(1280, Math.round(Math.max(screen.width, screen.height) * (devicePixelRatio || 1) * 0.6)));
+  live = { h: win.h, title: win.title, prev: null, w: Math.min(800, maxW), maxW, run: true, frames: [], gen: 0 };
+  $('liveTitle').textContent = win.title;
+  $('liveImg').removeAttribute('src');
+  $('liveBox').classList.remove('zoom');
+  $('livePause').textContent = 'Pause';
+  liveNote('Verbinde …');
+  liveInfo('Live', false);
+  $('liveDlg').classList.remove('hidden');
+  FS.call('back', '1');
+  liveRun(live);
+}
+function liveStop() {
+  if (!live) return;
+  live.run = false; live = null;
+  $('liveDlg').classList.add('hidden');
+  $('liveImg').removeAttribute('src');
+  FS.call('back', '0');
+}
+function livePause(on) {
+  if (!live) return;
+  live.run = !on;
+  $('livePause').textContent = on ? 'Weiter' : 'Pause';
+  if (on) { liveInfo('Pausiert', false); return; }
+  liveRun(live);
+}
+async function liveRun(sess) {
+  const gen = ++sess.gen; // only one loop per session, also after pause/continue
+  while (live === sess && sess.run && sess.gen === gen) {
+    if (document.hidden) { await sleep(500); continue; }
+    const t0 = Date.now();
+    let wait = 450;
+    try {
+      const d = await req({ cmd: 'shot', h: sess.h, w: sess.w, q: 60, prev: sess.prev }, true);
+      if (live !== sess || sess.gen !== gen || !sess.run) return;
+      const dt = Date.now() - t0;
+      if (d.title) $('liveTitle').textContent = d.title;
+      if (d.img) {
+        $('liveImg').src = 'data:image/jpeg;base64,' + d.img;
+        sess.prev = d.id;
+        // slow line or slow phone: smaller pictures; fast: back up to the full size
+        if (dt > 1400 && sess.w > 400) sess.w = Math.max(400, Math.round(sess.w * 0.75));
+        else if (dt < 500 && sess.w < sess.maxW) sess.w = Math.min(sess.maxW, Math.round(sess.w * 1.15));
+      }
+      if (d.state === 'min') { sess.prev = null; liveNote('Das Fenster ist minimiert.', 'Nach vorne holen', () => liveAct('focus')); wait = 1000; }
+      else if (d.state === 'locked') { sess.prev = null; liveNote('Der PC ist gesperrt. Entsperre ihn, dann siehst du das Fenster wieder.'); wait = 1500; }
+      else if (d.state === 'protected') { liveNote('Dieses Programm schützt seinen Inhalt. Windows gibt kein Bild davon heraus.'); wait = 3000; }
+      else if (d.state === 'dark') liveNote('Windows liefert nur ein schwarzes Bild. Manche Programme zeigen ihren Inhalt nur am Bildschirm selbst.');
+      else liveNote(null);
+      sess.frames.push(Date.now()); sess.frames = sess.frames.filter(t => Date.now() - t < 5000);
+      liveInfo('Live · ' + (sess.frames.length / 5).toFixed(1).replace('.', ',') + ' pro Sekunde', true);
+    } catch (e) {
+      if (live !== sess || sess.gen !== gen) return;
+      if (e.needAuth) {
+        sess.run = false;
+        $('livePause').textContent = 'Weiter';
+        liveInfo('Pausiert', false);
+        liveNote('Aus Sicherheitsgründen fragt die App alle 2 Minuten nach Fingerabdruck oder PIN.', 'Bestätigen und weiterschauen',
+          async () => { if (await auth()) livePause(false); });
+        return;
+      }
+      if (/gibt es nicht mehr|ausgeschaltet|pausiert/.test(e.message)) {
+        sess.run = false; liveInfo('Beendet', false); liveNote(e.message);
+        $('livePause').textContent = 'Weiter';
+        return;
+      }
+      liveInfo('Keine Verbindung', false);
+      liveNote(e.message);
+      wait = 2000;
+    }
+    await sleep(Math.max(0, wait - (Date.now() - t0)));
+  }
+}
+async function liveAct(cmd) {
+  if (!live) return;
+  const sess = live, b = { focus: $('liveFocus'), minimize: $('liveMin'), close: $('liveCloseWin') }[cmd];
+  if (cmd === 'close' && !(await ask('Schließen?', '„' + sess.title + '“ schließen? Ungespeichertes fragt das Programm selbst nach.', 'Schließen'))) return;
+  const d = await action(b, { cmd, h: sess.h }, { focus: 'Fenster nach vorne geholt', minimize: 'Minimiert', close: 'Schließen angefordert' }[cmd]);
+  if (d && cmd === 'close' && d.msg === 'Geschlossen') { liveStop(); loadWins(); }
+}
+$('liveClose').onclick = liveStop;
+$('livePause').onclick = () => { if (live) livePause(live.run); };
+$('liveFocus').onclick = () => liveAct('focus');
+$('liveMin').onclick = () => liveAct('minimize');
+$('liveCloseWin').onclick = () => liveAct('close');
+$('liveImg').onclick = () => $('liveBox').classList.toggle('zoom');
 
 function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); apps = []; appsLoaded = false; }
 
