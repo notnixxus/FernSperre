@@ -7,6 +7,11 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -27,6 +32,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -201,6 +208,32 @@ public class MainActivity extends Activity {
         return l;
     }
 
+    /// The phone's Wi-Fi/Ethernet network (never the VPN), preferably the one in the PC's subnet. null = none.
+    @SuppressWarnings("deprecation")
+    private Network homeNetwork(List<byte[]> pcIps, List<Integer> prefixes, boolean[] same) {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        if (cm == null) return null;
+        Network any = null;
+        for (Network n : cm.getAllNetworks()) {
+            NetworkCapabilities c = cm.getNetworkCapabilities(n);
+            if (c == null || c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+            if (!c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue;
+            if (any == null) any = n;
+            LinkProperties lp = cm.getLinkProperties(n);
+            if (lp == null) continue;
+            for (LinkAddress la : lp.getLinkAddresses()) {
+                if (!(la.getAddress() instanceof Inet4Address)) continue;
+                byte[] mine = la.getAddress().getAddress();
+                for (int i = 0; i < pcIps.size(); i++)
+                    if (Wake.sameSubnet(mine, pcIps.get(i), prefixes.get(i))) {
+                        same[0] = true;
+                        return n;
+                    }
+            }
+        }
+        return any;
+    }
+
     private static boolean causedBy(Throwable t, Class<?> c) {
         for (; t != null; t = t.getCause()) if (c.isInstance(t)) return true;
         return false;
@@ -219,6 +252,7 @@ public class MainActivity extends Activity {
                 r.put("pc", prefs.getString("pcName", ""));
                 r.put("name", prefs.getString("name", Build.MODEL));
                 r.put("strongbox", prefs.getBoolean("strongbox", false));
+                r.put("wake", prefs.getString("wake", null) != null);
                 return r.toString();
             }
             case "pair": {
@@ -259,6 +293,8 @@ public class MainActivity extends Activity {
                     if (used[0] > 0) saveHosts(hs, used[0]);
                     JSONObject d = new JSONObject(data);
                     if (d.has("pc")) prefs.edit().putString("pcName", d.optString("pc")).apply();
+                    JSONArray w = d.optJSONArray("wake"); // the PC's wired network card(s), for "PC starten"
+                    if (w != null && w.length() > 0) prefs.edit().putString("wake", w.toString()).apply();
                     r.put("ok", true);
                     r.put("data", data);
                 } catch (Exception e) {
@@ -313,6 +349,49 @@ public class MainActivity extends Activity {
                     throw e;
                 }
                 r.put("ok", true);
+                return r.toString();
+            }
+            case "wake": {
+                if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
+                if (!authed) {
+                    r.put("ok", false);
+                    r.put("needAuth", true);
+                    return r.toString();
+                }
+                String raw = prefs.getString("wake", null);
+                if (raw == null)
+                    throw new IllegalStateException("Der PC hat noch nicht gemeldet, wie er sich starten lässt. Öffne die App einmal, während der PC an ist und am LAN-Kabel hängt.");
+                ensureLocalNetwork();
+                JSONArray a = new JSONArray(raw);
+                List<String> macs = new ArrayList<>(), addrs = new ArrayList<>();
+                List<byte[]> pcIps = new ArrayList<>();
+                List<Integer> prefixes = new ArrayList<>();
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject t = a.optJSONObject(i);
+                    if (t == null) continue;
+                    macs.add(t.optString("mac", ""));
+                    String ip = t.optString("ip", ""), bc = t.optString("bc", "");
+                    if (Wake.ipv4(bc)) addrs.add(bc);
+                    if (Wake.ipv4(ip)) {
+                        addrs.add(ip);
+                        pcIps.add(Wake.ip(ip));
+                        prefixes.add(t.optInt("prefix", 24));
+                    }
+                }
+                addrs.add("255.255.255.255");
+                boolean[] same = {false};
+                Network net = homeNetwork(pcIps, prefixes, same);
+                if (net == null)
+                    throw new IllegalStateException("Dein Handy ist gerade nicht im WLAN. Starten geht nur im selben WLAN wie der PC – unterwegs über die App deines Routers, z. B. die MyFRITZ!App.");
+                int n;
+                try (DatagramSocket s = new DatagramSocket()) {
+                    try { net.bindSocket(s); } catch (Exception ignored) { } // e.g. "always-on VPN": then the default route
+                    s.setBroadcast(true);
+                    n = Wake.send(s, macs, addrs, Wake.PORTS, 3);
+                }
+                r.put("ok", true);
+                r.put("sent", n);
+                r.put("sameNet", same[0]);
                 return r.toString();
             }
             case "hosts": {

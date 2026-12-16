@@ -1,4 +1,5 @@
 import de.notnixxus.fernsperre.Proto;
+import de.notnixxus.fernsperre.Wake;
 
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +49,37 @@ public class TestClient {
         String st = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"status\"}", null);
         System.out.println("     status: " + st);
         check(st.contains("\"ok\":true") && st.contains("\"pc\""), "Status verschlüsselt abgefragt");
+
+        // --- wake-on-LAN: the PC reports its wired network card(s), the app builds and sends the magic packet
+        java.util.regex.Matcher wm = java.util.regex.Pattern.compile("\"mac\":\"([0-9A-F]{12})\",\"ip\":\"([0-9.]+)\",\"bc\":\"([0-9.]+)\",\"prefix\":(\\d+)").matcher(st);
+        boolean hasCard = wm.find();
+        check(st.contains("\"wake\":[") && (!hasCard || (Wake.ipv4(wm.group(2)) && Wake.ipv4(wm.group(3))
+                && Wake.sameSubnet(Wake.ip(wm.group(2)), Wake.ip(wm.group(3)), Integer.parseInt(wm.group(4))) && Wake.mac(wm.group(1)).length == 6)),
+              "Status meldet Netzwerkkarte zum Starten: " + (hasCard ? "ja (Netz /" + wm.group(4) + ")" : "keine LAN-Karte"));
+        byte[] mp = Wake.packet(Wake.mac("0a-1b-2c-3d-4e-5f"));
+        boolean shape = mp.length == 102;
+        for (int i = 0; i < 6 && shape; i++) shape = mp[i] == (byte) 0xFF;
+        for (int r = 0; r < 16 && shape; r++) shape = mp[6 + r * 6] == 0x0A && mp[11 + r * 6] == 0x5F;
+        check(shape, "Startsignal: 6 x FF + 16 x MAC = 102 Bytes");
+        boolean rejected = false;
+        try { Wake.mac("01:00:5E:00:00:01"); } catch (IllegalArgumentException e) { rejected = true; }
+        try { Wake.mac("0A1B2C3D4E5"); rejected = false; } catch (IllegalArgumentException e) { }
+        check(rejected && !Wake.ipv4("pc.example.com") && !Wake.ipv4("256.1.1.1") && Wake.ipv4("192.168.178.255"),
+              "ungültige MAC und Namen statt Adressen werden abgelehnt");
+        check(Wake.sameSubnet(Wake.ip("192.168.178.20"), Wake.ip("192.168.178.42"), 24)
+                && !Wake.sameSubnet(Wake.ip("192.168.178.20"), Wake.ip("192.168.1.5"), 24)
+                && Wake.sameSubnet(Wake.ip("192.168.178.20"), Wake.ip("192.168.1.5"), 16), "gleiches Netz erkannt");
+        try (java.net.DatagramSocket rx = new java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress());
+             java.net.DatagramSocket tx = new java.net.DatagramSocket()) {
+            rx.setSoTimeout(3000);
+            tx.setBroadcast(true);
+            int n = Wake.send(tx, Arrays.asList("0A1B2C3D4E5F", "kaputt"), Arrays.asList("127.0.0.1", "pc.example.com"),
+                              new int[]{rx.getLocalPort()}, 2);
+            java.net.DatagramPacket got = new java.net.DatagramPacket(new byte[200], 200);
+            rx.receive(got);
+            check(n == 2 && Arrays.equals(Arrays.copyOf(got.getData(), got.getLength()), mp),
+                  "Startsignal gesendet und empfangen (" + n + " Pakete, nur gültige Ziele)");
+        }
 
         String apps = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"apps\"}", null);
         int count = apps.split("\"id\"").length - 1;

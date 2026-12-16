@@ -65,6 +65,8 @@
   #btnMain { width:100%; min-height:56px; font-size:17px; border-radius:16px; }
   .pwr { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
   .pwr button { display:flex; align-items:center; justify-content:center; gap:8px; color:var(--asche); font-size:14px; }
+  #offBox { margin-top:12px; }
+  #offBox .small { margin-top:14px; text-align:center; }
 
   /* Hinweisstreifen (Update, Countdown) */
   .strip { border:1px solid var(--fuge); border-radius:16px; padding:14px; margin-bottom:6px; }
@@ -182,9 +184,13 @@
     </div>
 
     <button class="primary" id="btnMain" disabled>…</button>
-    <div class="pwr">
+    <div class="pwr" id="pwrRow">
       <button id="btnRestart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Neustart</button>
       <button id="btnShutdown"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Herunterfahren</button>
+    </div>
+    <div id="offBox" class="hidden">
+      <button class="wide" id="btnRetry">Erneut verbinden</button>
+      <p class="small" id="offHint"></p>
     </div>
   </div>
 
@@ -260,7 +266,7 @@ const FS = {
     if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
     else show('vLock');
   },
-  onLock() { authed = false; closePin(); askDone(false); if (state && state.paired) show('vLock'); clearLists(); },
+  onLock() { authed = false; closePin(); askDone(false); stopWake(); if (state && state.paired) show('vLock'); clearLists(); },
   onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
   onUpdResult(err) {
     if (err) { toast(err, true); updReset(); }
@@ -306,21 +312,43 @@ function setLook(look, word, sub) {
   $('stateText').textContent = word;
   $('stateSub').textContent = sub || '';
 }
-function setMain(label, mode) {
+function setMain(label, mode, spin) {
   const b = $('btnMain');
-  if (!busy) b.textContent = label;
+  if (!busy) { b.textContent = label; if (spin) b.insertAdjacentHTML('beforeend', '<span class="spin"></span>'); }
   b.dataset.mode = mode || '';
   b.disabled = !mode;
 }
 function setStatus(s) {
   lastStatus = s;
+  $('pwrRow').classList.toggle('hidden', !s);
+  $('offBox').classList.toggle('hidden', !!s);
   if (!s) {
     if (pwrKind && Date.now() > pwrEnd) setPower(null); // PC is going down / gone: nothing left to cancel
+    const canWake = !!(state && state.wake);
+    $('btnRetry').classList.toggle('hidden', !canWake);
+    $('offHint').textContent = '';
+    if (waking()) {
+      $('metaText').textContent = 'Startsignal gesendet';
+      setLook('', 'Startet …', 'Windows braucht meist 20 bis 60 Sekunden. Die App verbindet sich dann von selbst.');
+      setMain('Warte auf den PC', null, true);
+      return;
+    }
     $('metaText').textContent = 'Nicht erreichbar';
-    setLook('', 'Keine Verbindung', 'PC aus, nicht im selben Netz oder Tailscale nicht aktiv.');
-    setMain('Erneut versuchen', 'retry');
+    if (canWake) {
+      setLook('', 'Keine Verbindung', wakeFailed
+        ? 'Der PC hat sich nach dem Startsignal nicht gemeldet. Bist du im selben WLAN wie der PC?'
+        : 'Der PC ist aus oder gerade nicht erreichbar.');
+      setMain('PC starten', 'wake');
+      $('offHint').textContent = 'Starten klappt im selben WLAN wie der PC. Unterwegs geht es über die App deines Routers, z. B. die MyFRITZ!App.';
+    } else {
+      setLook('', 'Keine Verbindung', 'PC aus, nicht im selben Netz oder Tailscale nicht aktiv.');
+      setMain('Erneut versuchen', 'retry');
+    }
     return;
   }
+  if (wakeUntil) { stopWake(); toast('Der PC ist an.'); }
+  wakeFailed = false;
+  if (s.wake && s.wake.length && state) state.wake = true;
   setPower(s.power, s.powerIn);
   if (s.pc) $('pcName').textContent = s.pc;
   if (s.remote === false) {
@@ -342,7 +370,13 @@ function setStatus(s) {
   }
 }
 
-async function refresh(quiet) {
+// one status request at a time: polling, the timer and the buttons share it
+let refreshP = null;
+function refresh(quiet) {
+  if (!refreshP) refreshP = doRefresh(quiet).finally(() => { refreshP = null; });
+  return refreshP;
+}
+async function doRefresh(quiet) {
   if (!authed || document.hidden) return;
   try { setStatus(await req({ cmd: 'status' }, quiet)); }
   catch (e) {
@@ -391,6 +425,37 @@ async function power(kind) {
   if (!ok) return;
   const d = await action($(restart ? 'btnRestart' : 'btnShutdown'), { cmd: 'power', action: kind }, 'Angefordert');
   if (d) setPower(d.power, d.powerIn);
+}
+
+// ---------- switch the PC on (Wake-on-LAN): the phone sends the start signal into its own Wi-Fi
+let wakeUntil = 0, wakeFailed = false, wakeTimer = null;
+function waking() { return Date.now() < wakeUntil; }
+function stopWake() { clearInterval(wakeTimer); wakeTimer = null; wakeUntil = 0; }
+async function wakePc() {
+  if (busy) return;
+  busy = true;
+  const b = $('btnMain'); b.disabled = true;
+  b.innerHTML = 'Sende Startsignal<span class="spin"></span>';
+  let ok = false;
+  try {
+    let r = await FS.call('wake');
+    if (r.needAuth) { if (!(await auth())) throw new Error('Nicht bestätigt.'); r = await FS.call('wake'); }
+    if (!r.ok) throw new Error(r.err || 'Startsignal nicht gesendet.');
+    ok = true;
+    wakeFailed = false;
+    wakeUntil = Date.now() + 150000;
+    if (r.sameNet === false) toast('Startsignal gesendet – aber dein Handy ist in einem anderen Netz als der PC. Das klappt nur im selben WLAN.', true);
+    else toast('Startsignal gesendet');
+  } catch (e) { toast(e.message, true); }
+  finally { busy = false; }
+  if (ok) {
+    clearInterval(wakeTimer);
+    wakeTimer = setInterval(() => {
+      if (!waking()) { stopWake(); wakeFailed = true; if (!lastStatus) setStatus(null); return; }
+      refresh(true);
+    }, 3000);
+  }
+  setStatus(lastStatus);
 }
 
 // ---------- app update from the paired PC (checked on every open)
@@ -510,6 +575,13 @@ $('btnMain').onclick = () => {
   if (mode === 'lock') action($('btnMain'), { cmd: 'lock' }, 'PC gesperrt');
   else if (mode === 'unlock') { $('pinIn').value = ''; $('pinDlg').classList.remove('hidden'); $('pinIn').focus(); }
   else if (mode === 'retry') refresh();
+  else if (mode === 'wake') wakePc();
+};
+$('btnRetry').onclick = async () => {
+  const b = $('btnRetry'); b.disabled = true;
+  b.insertAdjacentHTML('beforeend', '<span class="spin"></span>');
+  await refresh();
+  b.textContent = 'Erneut verbinden'; b.disabled = false;
 };
 $('btnRestart').onclick = () => power('restart');
 $('btnShutdown').onclick = () => power('shutdown');
