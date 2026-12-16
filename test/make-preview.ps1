@@ -1,6 +1,6 @@
 # Erzeugt test\ui-vorschau.html: die echte App-Oberflaeche mit einer gespielten Gegenstelle (kein Handy, kein PC noetig).
 # Ansichten per #anker: main, gesperrt, countdown, programme, fenster, einstellungen, pin, frage, koppeln, appsperre, update,
-# offline (PC unbekannt), aus (PC aus, Starten moeglich), startet (Startsignal gesendet, PC meldet sich nach 7 s)
+# live (Live-Ansicht eines Fensters), offline (PC unbekannt), aus (PC aus, Starten moeglich), startet (Startsignal gesendet, PC meldet sich nach 7 s)
 $root = Split-Path $PSScriptRoot -Parent
 $html = [IO.File]::ReadAllText("$root\android\app\src\main\assets\index.html")
 # ASCII only below (JS \u escapes), so Windows PowerShell 5.1 reads this file correctly
@@ -28,15 +28,21 @@ window.FSN = { call(id, m, arg) { const reply = r => setTimeout(() => FS.cb(id, 
     if (p.cmd === 'lock') { window.__st.locked = true; return data({ msg: 'PC gesperrt' }); }
     if (p.cmd === 'unlock') { window.__st.locked = false; return data({ msg: 'PC entsperrt' }); }
     if (p.cmd === 'close') return data({ title: 'Discord', msg: 'Geschlossen' });
+    if (p.cmd === 'shot') { const c = document.createElement('canvas'); c.width = 800; c.height = 500; const g = c.getContext('2d');
+      g.fillStyle = '#f3f3f3'; g.fillRect(0, 0, 800, 500); g.fillStyle = '#ddd'; g.fillRect(0, 0, 800, 34); g.fillStyle = '#222'; g.font = '16px sans-serif';
+      g.fillText('Unbenannt \u2013 Editor', 14, 22); g.font = '20px monospace';
+      ['Einkaufsliste', '- Milch', '- Brot', 'Uhrzeit am PC: ' + new Date().toLocaleTimeString('de-DE')].forEach((t, i) => g.fillText(t, 20, 80 + i * 32));
+      return data({ title: 'Unbenannt \u2013 Editor', state: 'ok', id: String(Date.now() % 1e9), img: c.toDataURL('image/jpeg', 0.6).split(',')[1], w: 800, h: 500 }); }
     if (p.cmd === 'update-info') return data({ code: window.__upd, name: '2.0', size: 2148205, sha256: '0'.repeat(64) });
     if (p.cmd === 'apps') return data({ apps: ['Blender','Discord','Editor','Firefox','OBS Studio','Rechner','Spotify','Steam','Visual Studio Code','VLC media player'].map((n,i)=>({id:'a'+i, name:n})) });
     if (p.cmd === 'windows') return data({ windows: [{h:1,title:'Discord',app:'Discord'},{h:2,title:'FernSperre \u2013 Mozilla Firefox',app:'Firefox'},{h:3,title:'Spotify Premium',app:'Spotify'},{h:4,title:'Unbenannt \u2013 Editor',app:'Editor'}] });
     return data({ msg: 'ok' }); }
   reply({ ok: true }); } };
 window.addEventListener('load', () => setTimeout(() => {
-  const tab = { programme: 'pApps', fenster: 'pWins', einstellungen: 'pSet' }[mode];
+  const tab = { programme: 'pApps', fenster: 'pWins', einstellungen: 'pSet', live: 'pWins' }[mode];
   if (tab) document.querySelector('[data-tab=' + tab + ']').click();
   if (mode === 'pin') document.getElementById('btnMain').click();
+  if (mode === 'live') setTimeout(() => document.querySelector('.win:nth-child(4) .acts button').click(), 300);
   if (mode === 'frage') document.getElementById('btnRestart').click();
   if (mode === 'startet') setTimeout(() => document.getElementById('btnMain').click(), 600);
 }, 400));

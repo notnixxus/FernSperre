@@ -383,7 +383,7 @@ namespace FernSperre
                 case "status":
                     lock (Store.L)
                         return Json.Ok(
-                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled,
+                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "live", !s.LiveOff,
                             "cred", s.Cred == null ? null : (s.Cred.Domain + "\\" + s.Cred.User),
                             "pin", s.PinHash != null, "pinFails", s.PinFails,
                             "devices", s.Devices.Select(d => Json.Obj("id", d.Id, "name", d.Name, "created", d.Created, "seen", d.LastSeen)).ToList(),
@@ -416,6 +416,8 @@ namespace FernSperre
                         var unl = r.Bool("unlock");
                         if (rem != null) { s.RemoteEnabled = rem.Value; Log.W("Fernzugriff " + (rem.Value ? "aktiviert" : "pausiert") + " (" + who + ")"); }
                         if (unl != null) { s.UnlockEnabled = unl.Value; Log.W("Entsperren per Handy " + (unl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
+                        var live = r.Bool("live");
+                        if (live != null) { s.LiveOff = !live.Value; Log.W("Live-Ansicht von Fenstern " + (live.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
                         Store.Save();
                     }
                     return Json.Ok();

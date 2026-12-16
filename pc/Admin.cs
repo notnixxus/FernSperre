@@ -45,7 +45,7 @@ namespace FernSperre
         Func<object[], Dictionary<string, object>> call; // the service (or a preview)
         readonly LockGlyph glyph;
         readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty;
-        readonly Toggle chkRemote, chkUnlock;
+        readonly Toggle chkRemote, chkUnlock, chkLive;
         readonly FButton btnRevoke, btnCred, btnCredDel, btnPin;
         readonly ListView devs;
         readonly TextBox log;
@@ -129,6 +129,15 @@ namespace FernSperre
             y += 34;
             Ui.Rule(this, M, y, CW);
 
+            // ---------- live picture of windows
+            y += 18;
+            Ui.Label(this, "Live-Ansicht von Fenstern", M, y + 4, 400, 22, Ui.FB);
+            chkLive = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
+            chkLive.CheckedChanged += (s, e) => { if (!loading) Do(() => Call("cmd", "set", "live", chkLive.Checked)); };
+            Ui.Label(this, "Das Handy kann sich ein offenes Fenster als Bild ansehen. Du bekommst dabei hier am PC einen Hinweis.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
+            y += 64;
+            Ui.Rule(this, M, y, CW);
+
             // ---------- log
             y += 18;
             Ui.Label(this, "Protokoll", M, y, 300, 22, Ui.FB);
@@ -206,6 +215,7 @@ namespace FernSperre
                 bool remote = s.Bool("remote") == true, agent = s.Bool("agent") == true;
                 chkRemote.Checked = remote;
                 chkUnlock.Checked = s.Bool("unlock") == true;
+                chkLive.Checked = s.Bool("live") != false;
                 loading = false;
 
                 glyph.Color = remote ? Ui.Text : Ui.Mute;
