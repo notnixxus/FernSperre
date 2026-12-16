@@ -210,6 +210,9 @@
     <label for="sTs">PC-Adresse über Tailscale (optional)</label>
     <input id="sTs" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <button class="wide" id="btnHosts" style="margin-top:14px">Adressen speichern</button>
+    <h2>PC starten</h2>
+    <p id="wakeState"></p>
+    <p class="dim" id="wakeInfo" style="margin-top:4px"></p>
     <h2>Sicherheit</h2>
     <p class="dim" id="secInfo"></p>
     <h2>Dieses Handy</h2>
@@ -348,7 +351,10 @@ function setStatus(s) {
   }
   if (wakeUntil) { stopWake(); toast('Der PC ist an.'); }
   wakeFailed = false;
-  if (s.wake && s.wake.length && state) state.wake = true;
+  if (state && Array.isArray(s.wake)) {
+    if (s.wake.length) { state.wake = true; state.wakeMacs = s.wake.map(w => w.mac).filter(m => /^[0-9A-Fa-f]{12}$/.test(m || '')); }
+    renderWake(!s.wake.length);
+  }
   setPower(s.power, s.powerIn);
   if (s.pc) $('pcName').textContent = s.pc;
   if (s.remote === false) {
@@ -428,6 +434,22 @@ async function power(kind) {
 }
 
 // ---------- switch the PC on (Wake-on-LAN): the phone sends the start signal into its own Wi-Fi
+// Settings show whether the app knows the PC's network card. noCard = the PC answered but reported no LAN card.
+function renderWake(noCard) {
+  const macs = (state && state.wakeMacs) || [];
+  const fmt = m => m.toUpperCase().match(/.{2}/g).join(':');
+  if (state && state.wake) {
+    $('wakeState').textContent = 'Bereit';
+    $('wakeInfo').textContent = 'Die App kennt die LAN-Karte des PCs' + (macs.length ? ' (' + macs.map(fmt).join(', ') + ')' : '') +
+      '. Ist der PC aus, steht auf der PC-Seite „PC starten“. Das klappt im selben WLAN wie der PC.';
+  } else if (noCard) {
+    $('wakeState').textContent = 'Nicht möglich';
+    $('wakeInfo').textContent = 'Der PC hat keine LAN-Karte gemeldet. Starten per Handy braucht einen PC am LAN-Kabel.';
+  } else {
+    $('wakeState').textContent = 'Noch nicht bereit';
+    $('wakeInfo').textContent = 'Die App merkt sich die LAN-Karte des PCs, sobald sie ihn erreicht, während er an ist. Der PC muss dafür am LAN-Kabel hängen.';
+  }
+}
 let wakeUntil = 0, wakeFailed = false, wakeTimer = null;
 function waking() { return Date.now() < wakeUntil; }
 function stopWake() { clearInterval(wakeTimer); wakeTimer = null; wakeUntil = 0; }
@@ -660,6 +682,7 @@ async function init() {
   $('secWarn').classList.toggle('hidden', state.secure);
   $('secInfo').textContent = 'Die Schlüssel liegen ' + (state.strongbox ? 'im Sicherheitschip (StrongBox)' : 'im Hardware-Schlüsselspeicher') +
     ', lassen sich nicht auslesen und sind nur nach Fingerabdruck oder PIN nutzbar.';
+  renderWake(false);
   if (!state.paired) { show('vSetup'); return; }
   if (state.pc) $('pcName').textContent = state.pc;
   authed = state.authed;
