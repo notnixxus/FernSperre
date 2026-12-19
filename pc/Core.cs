@@ -238,7 +238,13 @@ namespace FernSperre
         {
             bool ok = false;
             if (Regex.IsMatch(tok, "^[0-9a-f]{32}$"))
-                lock (updTokens) { long exp; ok = updTokens.TryGetValue(tok, out exp) && exp > K.NowMs(); }
+                lock (updTokens)
+                {
+                    long exp;
+                    ok = updTokens.TryGetValue(tok, out exp) && exp > K.NowMs();
+                    // Claim the link before sending bytes. A retry requests a fresh link.
+                    updTokens.Remove(tok);
+                }
             if (!ok || !LoadApk()) { Fail(ip, "ungültiger Update-Link"); Respond(ns, 404, "{}"); return; }
             c.SendTimeout = 20000;
             var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Length: " +
@@ -561,7 +567,7 @@ namespace FernSperre
                     long? h = req.Long("h");
                     if (h == null) return Json.Err("Ungültiges Fenster.");
                     res = Agent(Json.Obj("op", cmd, "h", h.Value));
-                    if (cmd == "close") Log.W(dev.Name + ": Fenster schließen " + (res.Str("title") ?? ""));
+                    if (cmd == "close") Log.W(dev.Name + ": Fenster schließen angefordert");
                     return res;
                 }
 
@@ -579,10 +585,18 @@ namespace FernSperre
             if (Store.S.LiveOff) return Json.Err("Live-Ansicht ist am PC ausgeschaltet (Verwaltung).");
             long? h = req.Long("h");
             if (h == null) return Json.Err("Ungültiges Fenster.");
-            if (host.Locked() == true) return Json.Ok("state", "locked");
+            if (host.Locked() != false) return Json.Ok("state", "locked");
             string prev = req.Str("prev");
             if (prev != null && !Regex.IsMatch(prev, "^[0-9a-f]{16}$")) prev = null;
             var res = Agent(Json.Obj("op", "shot", "h", h.Value, "w", req.Long("w") ?? 720, "q", req.Long("q") ?? 60, "prev", prev));
+            // The desktop call may take seconds. Discard its result if access changed.
+            if (host.Locked() != false) return Json.Ok("state", "locked");
+            lock (Store.L)
+            {
+                if (!Store.S.RemoteEnabled || !Store.S.Devices.Contains(dev))
+                    return Json.Err("Fernzugriff ist am PC pausiert oder beendet.");
+                if (Store.S.LiveOff) return Json.Err("Live-Ansicht ist am PC ausgeschaltet (Verwaltung).");
+            }
             if (res.Bool("ok") == true && res.Str("state") != "same")
             {
                 string key = dev.Id + ":" + h.Value;
@@ -599,7 +613,7 @@ namespace FernSperre
                 if (fresh)
                 {
                     string title = res.Str("title") ?? "";
-                    Log.W(dev.Name + " (" + ip + "): Live-Ansicht von „" + title + "“");
+                    Log.W(dev.Name + " (" + ip + "): Live-Ansicht eines Fensters");
                     NotifyAsync(dev.Name + " sieht sich „" + (title.Length > 60 ? title.Substring(0, 60) + "…" : title) + "“ live an.");
                 }
             }
@@ -622,15 +636,15 @@ namespace FernSperre
         Dictionary<string, object> PowerCmd(Device dev, string action, IPAddress ip)
         {
             if (action != "shutdown" && action != "restart" && action != "cancel") return Json.Err("Ungültige Aktion.");
-            string pk; int left;
-            PowerState(out pk, out left);
             lock (powerLock)
             {
+                string pk; int left;
+                PowerState(out pk, out left);
                 if (action == "cancel")
                 {
                     string err = host.Power("cancel", 0, null);
-                    powerKind = null;
                     if (err != null) return Json.Err(err);
+                    powerKind = null;
                     Log.W(dev.Name + " (" + ip + "): Herunterfahren/Neustart abgebrochen");
                     NotifyAsync("Herunterfahren/Neustart wurde per Handy abgebrochen (" + dev.Name + ").");
                     return Json.Ok("msg", "Abgebrochen – der PC bleibt an.", "power", null, "powerIn", 0);
