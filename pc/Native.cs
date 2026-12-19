@@ -144,10 +144,11 @@ namespace FernSperre
         }
 
         /// The logon UI hosting our credential provider: SYSTEM, LogonUI.exe.
-        public static bool PipeServerIsLogonUI(SafePipeHandle p)
+        public static bool PipeServerIsLogonUI(SafePipeHandle p, uint session)
         {
-            uint pid;
-            if (!GetNamedPipeServerProcessId(p, out pid)) return false;
+            uint pid, sess;
+            if (!GetNamedPipeServerProcessId(p, out pid) || !GetNamedPipeServerSessionId(p, out sess)) return false;
+            if (sess != session) return false; // the LogonUI of exactly this session
             string img = ProcessImage(pid);
             string expect = Path.Combine(Environment.SystemDirectory, "LogonUI.exe");
             return K.SamePath(img, expect) && ProcessUserSid(pid) == SystemSid;

@@ -215,51 +215,89 @@ namespace FernSperre
         }
 
         // ------------------------------------------------------------------ unlock via credential provider
+        // The phone waits 30 s for an answer: everything below has to fit into UnlockBudgetMs.
+        const int UnlockBudgetMs = 25000;
+
+        const uint StWrongPassword = 0xC000006D, StWrongPassword2 = 0xC000006A, StLockedOut = 0xC0000234;
+
         public string Unlock(Cred c)
         {
+            long deadline = K.NowMs() + UnlockBudgetMs;
             uint s = Native.ConsoleSession();
             if (Native.SessionLocked(s) != true) return "PC ist nicht gesperrt.";
             if (Native.SessionUserSid(s) != c.Sid) return "Am PC ist ein anderes Konto angemeldet.";
 
-            // Microsoft accounts can be written as MicrosoftAccount\mail or as plain mail (UPN).
+            // Microsoft accounts can be written as MicrosoftAccount\mail or as plain mail (UPN). The second form
+            // is only tried until one form has worked once: every wrong try counts towards Windows' lockout.
             var domains = new List<string> { c.Domain ?? "" };
-            if (c.Domain == "MicrosoftAccount") domains.Add("");
-            else if (c.Domain == "" && (c.User ?? "").Contains("@")) domains.Add("MicrosoftAccount");
-
-            string err = null;
-            foreach (var dom in domains)
+            if (!c.DomainOk)
             {
+                if (c.Domain == "MicrosoftAccount") domains.Add("");
+                else if (c.Domain == "" && (c.User ?? "").Contains("@")) domains.Add("MicrosoftAccount");
+            }
+
+            for (int i = 0; i < domains.Count; i++)
+            {
+                string dom = domains[i];
                 uint status;
-                err = SendToLogonUI(c, dom, out status);
-                // LogonUI may close (and drop the pipe) the moment the PC unlocks, so the session itself decides
-                int waitMs = err == null ? 8000 : 2500;
-                for (int i = 0; i < waitMs / 250; i++)
+                string err = SendToLogonUI(c, dom, s, deadline, out status);
+                bool wrongPw = status == StWrongPassword || status == StWrongPassword2;
+                bool refused = err != null; // null = success or no clear answer
+
+                // Windows needs a moment (Microsoft accounts often several seconds), and LogonUI may close before it
+                // answers: unless Windows clearly said no, the session itself decides whether it worked.
+                long pollUntil = refused ? Math.Min(deadline, K.NowMs() + 1500) : deadline;
+                while (true)
                 {
                     if (Native.SessionLocked(s) == false)
                     {
-                        if (dom != (c.Domain ?? ""))
-                            lock (Store.L) { c.Domain = dom; Store.Save(); Log.W("Kontoschreibweise angepasst: " + (dom == "" ? "E-Mail" : dom + "\\E-Mail")); }
+                        if (!c.DomainOk || dom != (c.Domain ?? ""))
+                            lock (Store.L)
+                            {
+                                if (dom != (c.Domain ?? "")) Log.W("Kontoschreibweise angepasst: " + (dom == "" ? "E-Mail" : dom + "\\E-Mail"));
+                                c.Domain = dom;
+                                c.DomainOk = true;
+                                Store.Save();
+                            }
                         return null;
                     }
+                    if (K.NowMs() >= pollUntil) break;
                     Thread.Sleep(250);
                 }
-                if (err == null) return "Anmeldung abgeschickt, PC meldet sich aber noch als gesperrt.";
-                if (status != 0xC000006D && status != 0xC000006A) return err; // only retry on "wrong name/password"
-                Thread.Sleep(1500);
+
+                if (wrongPw && i + 1 < domains.Count && K.NowMs() + 3000 < deadline) { Thread.Sleep(1000); continue; }
+                if (wrongPw || status == StLockedOut) return SwitchOffAfterRejection(status == StLockedOut);
+                return err ?? "Anmeldung abgeschickt, der PC meldet sich aber noch als gesperrt. Bitte kurz warten und den Status prüfen.";
             }
-            return err;
+            return "Entsperren nicht möglich.";
         }
 
-        string SendToLogonUI(Cred c, string domain, out uint status)
+        /// Windows refused the stored password. Trying again would only bring the account closer to Windows'
+        /// lockout (and would let a stolen phone keep guessing), so unlocking by phone is switched off.
+        string SwitchOffAfterRejection(bool lockedOut)
+        {
+            lock (Store.L) { Store.S.UnlockEnabled = false; Store.Save(); }
+            Log.W("Entsperren per Handy abgeschaltet: Windows hat das hinterlegte Passwort " + (lockedOut ? "nicht angenommen (Konto gesperrt)" : "abgelehnt"));
+            ThreadPool.QueueUserWorkItem(_ => { try { Notify("Windows hat das hinterlegte Passwort abgelehnt. Entsperren per Handy wurde abgeschaltet – in der Verwaltung Passwort neu hinterlegen und wieder erlauben."); } catch { } });
+            return lockedOut
+                ? "Windows hat dein Konto wegen zu vieler falscher Passwörter vorübergehend gesperrt. Entsperren per Handy ist jetzt abgeschaltet – am PC in der Verwaltung wieder erlauben."
+                : "Windows hat das hinterlegte Passwort abgelehnt (geändert?). Zum Schutz deines Kontos ist Entsperren per Handy jetzt abgeschaltet – am PC in der Verwaltung das Passwort neu hinterlegen und wieder erlauben.";
+        }
+
+        const string SecurityFail = "Sicherheitsprüfung fehlgeschlagen – nichts gesendet.";
+
+        string SendToLogonUI(Cred c, string domain, uint session, long deadline, out uint status)
         {
             status = 0xFFFFFFFF;
             NamedPipeClientStream p = null;
-            long deadline = K.NowMs() + 10000;
+            // one pipe per session: only the LogonUI of the console session gets the job
+            string pipe = K.CpPipe + "." + session;
+            long connectUntil = Math.Min(deadline - 5000, K.NowMs() + 10000);
             while (true)
             {
                 try
                 {
-                    p = new NamedPipeClientStream(".", K.CpPipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                    p = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
                     p.Connect(1000);
                     break;
                 }
@@ -267,17 +305,18 @@ namespace FernSperre
                 {
                     if (p != null) p.Dispose();
                     p = null;
-                    if (K.NowMs() > deadline) return "Anmeldebildschirm nicht erreichbar (Anmeldebaustein nicht geladen?).";
+                    if (K.NowMs() > connectUntil) return "Sperrbildschirm nicht erreichbar (Anmeldebaustein nicht geladen?). PC einmal neu starten hilft meist.";
                     Thread.Sleep(400);
                 }
             }
             byte[] pw = null, msg = null;
             try
             {
-                if (!Native.PipeServerIsLogonUI(p.SafePipeHandle))
+                if (!Native.PipeServerIsLogonUI(p.SafePipeHandle, session))
                 {
                     Log.W("WARNUNG: Ein fremdes Programm hat sich als Anmeldebildschirm ausgegeben – Passwort NICHT gesendet.");
-                    return "Sicherheitsprüfung fehlgeschlagen – nichts gesendet.";
+                    ThreadPool.QueueUserWorkItem(_ => { try { Notify("Warnung: Ein fremdes Programm hat sich als Sperrbildschirm ausgegeben. Das Passwort wurde nicht gesendet."); } catch { } });
+                    return SecurityFail;
                 }
                 pw = Store.UnprotectPassword(c.PassBlob);
                 var dom = Encoding.Unicode.GetBytes(domain);
@@ -293,18 +332,31 @@ namespace FernSperre
                 }
                 p.Write(msg, 0, msg.Length);
                 p.Flush();
-                var reply = Msg.ReadExact(p, 4, 18000);
-                if (reply == null) return "Anmeldebildschirm hat nicht geantwortet.";
+                int wait = (int)Math.Max(1000, deadline - K.NowMs());
+                var reply = Msg.ReadExact(p, 4, wait);
+                if (reply == null) return null; // LogonUI often closes the moment the PC unlocks: the session state decides
                 status = BitConverter.ToUInt32(reply, 0);
-                if (status == 0) return null;
-                if (status == 0xC000006D || status == 0xC000006A) return "Windows hat das Passwort abgelehnt (geändert? In der Verwaltung neu hinterlegen).";
-                if (status == 0xE0000001) return "Anmeldebildschirm hat die Anmeldung nicht abgeholt (Fehler 0xE0000001).";
-                if (status == 0xE0000002) return "Anmeldebaustein konnte die Anmeldung nicht zusammenstellen (Fehler 0xE0000002).";
-                if (status == 0xE0000003) return "Anmeldebaustein: Bildschirm ist nicht gesperrt – nichts gesendet.";
-                if (status == 0xE0000004) return "Anmeldebaustein: Gesperrtes Konto passt nicht – nichts gesendet.";
-                if (status == 0xE0000005) return "Anmeldebaustein noch nicht bereit – bitte nochmal tippen.";
+                switch (status)
+                {
+                    case 0: return null;
+                    case StWrongPassword:
+                    case StWrongPassword2: return "Windows hat das Passwort abgelehnt.";
+                    case StLockedOut: return "Windows hat das Konto vorübergehend gesperrt.";
+                    case 0xC0000071: return "Das Windows-Passwort ist abgelaufen. Erst am PC ein neues festlegen und dann in der Verwaltung hinterlegen.";
+                    case 0xC0000224: return "Windows verlangt ein neues Passwort. Erst am PC ändern und dann in der Verwaltung hinterlegen.";
+                    case 0xC0000072: return "Dieses Windows-Konto ist deaktiviert.";
+                    case 0xC0000193: return "Dieses Windows-Konto ist abgelaufen.";
+                    case 0xC000006E:
+                    case 0xC000015B: return "Windows lässt für dieses Konto gerade keine Anmeldung mit Passwort zu. Den Schalter „nur Windows Hello“ ausschalten (siehe Anleitung).";
+                    case 0xE0000001: return null; // not picked up in time: maybe still in progress, the session decides
+                    case 0xE0000002: return "Anmeldebaustein konnte die Anmeldung nicht zusammenstellen (Fehler 0xE0000002).";
+                    case 0xE0000003: return "Anmeldebaustein: Bildschirm ist nicht gesperrt – nichts gesendet.";
+                    case 0xE0000004: return "Anmeldebaustein: Gesperrtes Konto passt nicht – nichts gesendet.";
+                    case 0xE0000005: return "Sperrbildschirm noch nicht bereit – bitte in ein paar Sekunden nochmal tippen.";
+                }
                 return "Windows meldet Fehler 0x" + status.ToString("X8") + ".";
             }
+            catch (Exception ex) { Log.W("Leitung zum Sperrbildschirm: " + ex.Message); return null; }
             finally
             {
                 if (pw != null) Array.Clear(pw, 0, pw.Length);

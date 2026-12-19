@@ -31,9 +31,13 @@ static const char* g_magic = "FSU2";
 static DWORD WINAPI Client(LPVOID)
 {
     HANDLE h = INVALID_HANDLE_VALUE;
+    DWORD sess = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &sess);
+    wchar_t name[64];
+    swprintf(name, 64, L"\\\\.\\pipe\\FernSperre.CP.%lu", sess); // one pipe per session
     for (int i = 0; i < 50 && h == INVALID_HANDLE_VALUE; i++)
     {
-        h = CreateFileW(L"\\\\.\\pipe\\FernSperre.CP", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        h = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h == INVALID_HANDLE_VALUE) Sleep(100);
     }
     if (h == INVALID_HANDLE_VALUE) { printf("FAIL client connect %lu\n", GetLastError()); fails++; return 1; }
@@ -169,6 +173,8 @@ int main(int argc, char** argv)
     Flow(f, CPUS_UNLOCK_WORKSTATION, KerbWorkstationUnlockLogon, "Entsperren (ohne schnellen Benutzerwechsel)");
 
     f->Release();
+    // the pipe thread lets go of the provider a moment after UnAdvise
+    for (int i = 0; i < 60 && unload() != S_OK; i++) Sleep(50);
     CHECK(unload() == S_OK, "DLL entladbar");
     printf(fails ? "\n%d FEHLER\n" : "\nALLES OK\n", fails);
     return fails;

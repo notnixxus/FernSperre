@@ -24,6 +24,7 @@ namespace FernSperre
         public string Domain { get; set; }
         public string Sid { get; set; }
         public string PassBlob { get; set; } // DPAPI, separately protected
+        public bool DomainOk { get; set; }   // this spelling of the account has unlocked the PC at least once
     }
 
     public class State
