@@ -140,6 +140,24 @@
   .setup .small { margin-top:14px; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before { transition:none !important; animation:none !important; } }
+  .cluster { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+  .cluster button { flex:1 1 98px; padding:9px; font-size:14px }
+  .cluster select, #delay { background:var(--schiefer); border:1px solid var(--fuge); color:inherit; border-radius:12px; padding:12px }
+  .cluster .selected, .tabbar button.on { color:var(--accent,#f87171) }
+  .entry { padding:12px 0; border-bottom:1px solid var(--fuge); overflow-wrap:anywhere }
+  .entry .cluster { margin-bottom:0 }
+  #listing img { display:block; max-width:100%; max-height:40vh }
+  #transfer, #readout, #where, #choice { white-space:pre-line; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+  #readout { line-height:1.9 }
+  #progress { width:100%; accent-color:var(--accent,#f87171) }
+  #liveTools { flex-wrap:nowrap; margin:4px 10px }
+  #liveTools button { min-height:36px; font-size:13px }
+  @media(min-width:740px) {
+    .page { max-width:920px; margin:auto }
+    #pPc,#pSet { max-width:640px }
+    .columns { display:grid; grid-template-columns:1fr 1fr; gap:30px }
+    .tabbar button { font-size:14px }
+  }
 </style>
 </head>
 <body>
@@ -170,6 +188,7 @@
   <input id="code" class="code" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <p id="secWarn" class="warn hidden" style="margin-top:14px">Dein Handy hat keine Bildschirmsperre. Richte zuerst PIN oder Fingerabdruck ein – sonst lassen sich die Schlüssel nicht schützen.</p>
   <button class="primary wide" id="btnPair">Koppeln</button>
+  <button class="wide hidden" id="pairCancel">Zurück</button>
   <p class="small">Der Code gilt einmal und 3 Minuten. Ein Tippfehler bricht die Kopplung ab – dann am PC neu starten.</p>
 </section>
 
@@ -202,6 +221,9 @@
     </div>
 
     <button class="primary" id="btnMain" disabled>…</button>
+    <div class="cluster" id="delayBox"><label for="delay">Ausschalten oder Neustart nach</label>
+      <select id="delay"><option value="30">30 Sekunden</option><option value="300">5 Minuten</option><option value="900">15 Minuten</option><option value="1800">30 Minuten</option><option value="3600">1 Stunde</option><option value="7200">2 Stunden</option></select>
+    </div>
     <div class="pwr" id="pwrRow">
       <button id="btnRestart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Neustart</button>
       <button id="btnShutdown"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Herunterfahren</button>
@@ -221,7 +243,46 @@
     <div id="winList"></div>
   </div>
 
+  <div id="pFiles" class="page hidden">
+    <h2>Dateien</h2>
+    <p class="small">In der PC-Verwaltung unter „Rechte“ erlauben. Dann hier anfragen, am PC einen Austauschordner wählen und erneut öffnen.</p>
+    <div class="columns"><section>
+      <div class="cluster"><button id="openDir" class="primary">Ordner öffnen</button><button id="parentDir">↑ Zurück</button><button id="markDir">☆ Merken</button></div>
+      <div id="where">Keine Freigabe geöffnet</div><div class="cluster" id="bookmarks"></div>
+      <input id="filterFile" type="search" placeholder="Im Ordner suchen">
+      <input id="newName" placeholder="Neuer Name für Ordner oder Datei" maxlength="120">
+      <div class="cluster"><button id="makeDir">Ordner anlegen</button><button id="undo" disabled>Zurückholen</button></div>
+    </section><section>
+      <div class="group">Handy → PC</div>
+      <div class="cluster"><button id="pickFiles">Dateien / Fotos</button><button id="pickTree">Ordner wählen</button><button id="selection">Auswahl prüfen</button></div>
+      <div id="choice" class="small">Auch über „Teilen“ aus anderen Apps möglich.</div>
+      <div class="cluster"><button id="sendQueue" class="primary">Senden</button><button id="forgetFiles">Auswahl löschen</button></div>
+      <div class="group">PC → Handy</div>
+      <div class="cluster"><button id="target">Zielordner wählen</button></div>
+      <div id="transfer" role="status">Bereit</div><progress id="progress" value="0" max="1"></progress>
+      <div class="cluster"><button id="pauseQueue" disabled>Pause</button><button id="cancelQueue" disabled>Abbrechen</button></div>
+    </section></div>
+    <div id="listing"></div>
+  </div>
+  <div id="pTools" class="page hidden">
+    <h2>Werkzeuge</h2><p class="small">Am PC in den Rechten erlauben. Beim ersten Aufruf lokal bestätigen und die Aktion wiederholen.</p>
+    <div class="columns"><section>
+      <div class="group">Musik und Ton</div><div class="cluster" id="media"></div>
+      <div class="group">PowerPoint im Vordergrund</div><div class="cluster" id="slides"></div>
+    </section><section>
+      <div class="group">Diagnose</div><div class="cluster" id="diagnostics"></div>
+      <div id="readout" role="status"></div>
+    </section></div>
+  </div>
   <div id="pSet" class="page hidden">
+    <h2>Deine PCs</h2>
+    <div class="cluster" id="profiles"></div><button id="morePc">PC hinzufügen</button>
+    <label for="profileName">Anzeigename</label><input id="profileName" maxlength="64">
+    <div class="cluster"><select id="profileIcon" aria-label="Gerät"><option value="desktop">Desktop</option><option value="laptop">Laptop</option><option value="server">Server</option><option value="game">Gaming</option></select>
+    <select id="profileColor" aria-label="Akzent"><option value="#EF4444">Rot</option><option value="#7DD3FC">Blau</option><option value="#86EFAC">Grün</option><option value="#C4B5FD">Violett</option></select>
+    <button id="saveProfile">Speichern</button></div>
+    <div class="cluster"><button id="wearToggle">Sperrhinweis</button><button id="notifyToggle">Übertragungsmeldungen</button></div>
+    <p class="small" id="accessInfo"></p>
     <h2 style="margin-top:4px">Verbindung</h2>
     <label for="sLan">PC-Adresse im Heimnetz</label>
     <input id="sLan" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
@@ -243,7 +304,9 @@
     <button data-tab="pPc" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PC</button>
     <button data-tab="pApps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Programme</button>
     <button data-tab="pWins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="14" height="11" rx="2"/><path d="M17 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h2"/></svg>Fenster</button>
-    <button data-tab="pSet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
+    <button data-tab="pFiles"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5h8l2 3h10v12H2z"/></svg>Dateien</button>
+    <button data-tab="pTools"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Tools</button>
+    <button data-tab="pSet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Profil</button>
   </nav>
 </section>
 
@@ -274,6 +337,7 @@
     <button class="icon" id="liveClose" aria-label="Live-Ansicht schließen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div id="liveBox"><img id="liveImg" alt=""><div id="liveNote" class="hidden"></div></div>
+  <div class="cluster" id="liveTools"></div>
   <div class="acts">
     <button id="livePause">Pause</button>
     <button id="liveFocus">Nach vorne</button>
@@ -301,10 +365,13 @@ const FS = {
     authed = ok;
     const w = this.authWaiters; this.authWaiters = [];
     w.forEach(f => f(ok));
-    if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
+    if (ok) {
+      show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate();
+      if (curTab === 'pFiles' && !task) inspectSelection().catch(failure);
+    }
     else show('vLock');
   },
-  onLock() { authed = false; closePin(); askDone(false); stopWake(); liveStop(); if (state && state.paired) show('vLock'); clearLists(); },
+  onLock() { authed = false; resetExchange(); closePin(); askDone(false); stopWake(); liveStop(); if (state && state.paired) show('vLock'); clearLists(); },
   onBack() { if (!$('askDlg').classList.contains('hidden')) askDone(false); else if (live) liveStop(); },
   onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
   onUpdResult(err) {
@@ -314,7 +381,7 @@ const FS = {
 };
 
 let state = null, lastStatus = null, authed = false, appsLoaded = false, apps = [], busy = false, timer = null;
-const fav = new Set(JSON.parse(localStorage.getItem('fav') || '[]'));
+let fav = new Set(), favKey = 'fav';
 
 function show(v) { ['vLock', 'vSetup', 'vMain'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
 let toastT;
@@ -359,7 +426,10 @@ function setMain(label, mode, spin) {
 }
 function setStatus(s) {
   lastStatus = s;
-  $('pwrRow').classList.toggle('hidden', !s);
+  const rights = s && s.permissions || {};
+  for (const id of ['pwrRow','delayBox']) $(id).classList.toggle('hidden', !s || rights.power === false);
+  $('accessInfo').textContent = !s ? '' : (s.guestUntil ? 'Gast bis ' + new Date(s.guestUntil).toLocaleString() + ' · ' : '') +
+    (s.idleMinutes ? 'Inaktivitätslimit ' + s.idleMinutes + ' Minuten' : '');
   $('offBox').classList.toggle('hidden', !!s);
   if (!s) {
     if (pwrKind && Date.now() > pwrEnd) setPower(null); // PC is going down / gone: nothing left to cancel
@@ -405,7 +475,7 @@ function setStatus(s) {
     setMain('Entsperren', s.unlock ? 'unlock' : null);
   } else if (s.locked === false) {
     setLook('open', 'Entsperrt', '');
-    setMain('Sperren', 'lock');
+    setMain('Sperren', rights.lock === false ? null : 'lock');
   } else {
     setLook('', 'Abgemeldet', 'Niemand ist am PC angemeldet. Melde dich einmal am PC an.');
     setMain('Niemand angemeldet', null);
@@ -459,13 +529,14 @@ function setPower(kind, secs) {
 }
 async function power(kind) {
   const restart = kind === 'restart';
+  const delaySec = Number($('delay').value), delay = $('delay').selectedOptions[0].textContent;
   const ok = await ask(restart ? 'PC neu starten?' : 'PC herunterfahren?',
-    'Der PC ' + (restart ? 'startet in 30 Sekunden neu' : 'fährt in 30 Sekunden herunter') +
+    'Der PC ' + (restart ? 'startet in ' + delay + ' neu' : 'fährt in ' + delay + ' herunter') +
     '. Bis dahin kannst du hier abbrechen. Danach werden offene Programme geschlossen – Ungespeichertes geht verloren.' +
     (restart ? ' Nach dem Neustart musst du dich einmal am PC anmelden, erst dann geht Entsperren per Handy wieder.' : ''),
     restart ? 'Neu starten' : 'Herunterfahren', true);
   if (!ok) return;
-  const d = await action($(restart ? 'btnRestart' : 'btnShutdown'), { cmd: 'power', action: kind }, 'Angefordert');
+  const d = await action($(restart ? 'btnRestart' : 'btnShutdown'), { cmd: 'power', action: kind, delaySec }, 'Angefordert');
   if (d) setPower(d.power, d.powerIn);
 }
 
@@ -524,6 +595,7 @@ async function checkUpdate() {
   try {
     const me = await FS.call('version');
     $('verInfo').textContent = 'App-Version ' + me.name + '.';
+    if (me.name.endsWith('-alpha')) return;
     const info = await req({ cmd: 'update-info' }, true);
     if (info.code > me.code) {
       $('updText').textContent = 'Neue App-Version ' + info.name + ' ist auf dem PC bereit (du hast ' + me.name + ').';
@@ -572,7 +644,7 @@ function renderApps() {
       const star = el('button', 'star' + (fav.has(a.id) ? ' on' : ''));
       star.setAttribute('aria-label', fav.has(a.id) ? 'Aus Favoriten entfernen' : 'Zu Favoriten');
       star.append(starIcon());
-      star.onclick = ev => { ev.stopPropagation(); fav.has(a.id) ? fav.delete(a.id) : fav.add(a.id); localStorage.setItem('fav', JSON.stringify([...fav])); renderApps(); };
+      star.onclick = ev => { ev.stopPropagation(); fav.has(a.id) ? fav.delete(a.id) : fav.add(a.id); localStorage.setItem(favKey, JSON.stringify([...fav])); renderApps(); };
       const open = el('button', 'go', 'Öffnen');
       open.onclick = () => action(open, { cmd: 'launch', id: a.id }, '„' + a.name + '“ wird geöffnet');
       row.append(star, name, open);
@@ -637,7 +709,7 @@ function liveOpen(win) {
   live = { h: win.h, title: win.title, prev: null, w: Math.min(800, maxW), maxW, run: true, frames: [], gen: 0 };
   $('liveTitle').textContent = win.title;
   $('liveImg').removeAttribute('src');
-  $('liveBox').classList.remove('zoom');
+  zoom(1);
   $('livePause').textContent = 'Pause';
   liveNote('Verbinde …');
   liveInfo('Live', false);
@@ -670,7 +742,8 @@ async function liveRun(sess) {
       if (live !== sess || sess.gen !== gen || !sess.run) return;
       const dt = Date.now() - t0;
       if (d.title) $('liveTitle').textContent = d.title;
-      if (d.img) {
+      if (['locked','protected','min','dark'].includes(d.state)) { sess.prev = null; $('liveImg').removeAttribute('src'); }
+      if (d.img && d.state === 'ok') {
         $('liveImg').src = 'data:image/jpeg;base64,' + d.img;
         sess.prev = d.id;
         // slow line or slow phone: smaller pictures; fast: back up to the full size
@@ -686,6 +759,7 @@ async function liveRun(sess) {
       liveInfo('Live · ' + (sess.frames.length / 5).toFixed(1).replace('.', ',') + ' pro Sekunde', true);
     } catch (e) {
       if (live !== sess || sess.gen !== gen) return;
+      sess.prev = null; $('liveImg').removeAttribute('src');
       if (e.needAuth) {
         sess.run = false;
         $('livePause').textContent = 'Weiter';
@@ -718,7 +792,261 @@ $('livePause').onclick = () => { if (live) livePause(live.run); };
 $('liveFocus').onclick = () => liveAct('focus');
 $('liveMin').onclick = () => liveAct('minimize');
 $('liveCloseWin').onclick = () => liveAct('close');
-$('liveImg').onclick = () => $('liveBox').classList.toggle('zoom');
+// Profiles and actions
+function failure(e) { toast(e.message || 'Fehler',true); }
+function button(parent,label,fn) {
+  const b = el('button','',label);
+  b.onclick = () => Promise.resolve().then(fn).catch(failure);
+  parent.append(b);
+  return b;
+}
+async function nativeCall(method,args={}) {
+  const d = await FS.call(method,args);
+  if (!d.ok) throw new Error(d.err || 'Bitte die App erneut entsperren.');
+  return d;
+}
+function bind(id, fn) { $(id).onclick = () => Promise.resolve().then(fn).catch(failure); }
+const profileSymbols = {desktop:'▣',laptop:'▱',server:'▤',game:'✦'};
+function renderProfiles() {
+  $('profiles').replaceChildren();
+  $('pairCancel').classList.toggle('hidden',!state.paired);
+  $('wearToggle').textContent = state.wear ? 'Sperrhinweis entfernen' : 'Sperrhinweis anzeigen';
+  $('notifyToggle').textContent = 'Übertragungsmeldungen · ' + (localStorage.getItem('notify') ? 'an' : 'aus');
+  for (const p of state.profiles || []) {
+    const b = button($('profiles'),profileSymbols[p.icon] + '  ' + p.label, async () => {
+      if (p.id === state.profile) return;
+      if (task) throw new Error('Zuerst die Übertragung beenden.');
+      await nativeCall('profile.switch',{id:p.id});
+      FS.onLock(); setPower(null); await init();
+    });
+    if (p.id === state.profile) {
+      b.className = 'selected';
+      document.documentElement.style.setProperty('--accent',p.color);
+      $('profileName').value = p.label;
+      $('profileIcon').value = p.icon;
+      $('profileColor').value = p.color;
+    }
+  }
+}
+bind('saveProfile',async () => {
+  await nativeCall('profile.edit',{label:$('profileName').value,icon:$('profileIcon').value,color:$('profileColor').value});
+  state = await nativeCall('state'); renderProfiles(); toast('Profil gespeichert');
+});
+function addPc() {
+  if (task) throw new Error('Zuerst die Übertragung beenden.');
+  $('hLan').value = $('hTs').value = $('code').value = '';
+  show('vSetup');
+}
+bind('morePc',addPc);
+bind('pairCancel',() => { $('code').value = ''; return init(); });
+FS.onShortcut = cmd => { if (cmd === 'lock' && authed) action($('btnMain'),{cmd},'PC gesperrt'); };
+FS.onScan = link => {
+  if (task || live) return;
+  const u = new URL(link);
+  if (u.protocol !== 'fernsperre:' || u.host !== 'pair') return;
+  const host = u.searchParams.get('host'), code = u.searchParams.get('code');
+  if (!host || !/^[a-z0-9.:-]{1,253}$/i.test(host) || !/^[a-z0-9]{16}$/i.test((code || '').replace(/-/g,''))) return;
+  addPc(); $('hLan').value = host; $('code').value = code; $('code').oninput({target:$('code')});
+  toast('PC-Adresse und Code vor dem Koppeln prüfen.');
+};
+bind('wearToggle',async () => {
+  const r = await nativeCall('wear',{enabled:!state.wear});
+  if (r.pending) toast('Benachrichtigungen zulassen und erneut prüfen.');
+  state = await nativeCall('state'); renderProfiles();
+});
+bind('notifyToggle',async () => {
+  if (localStorage.getItem('notify')) localStorage.removeItem('notify');
+  else { await nativeCall('notice',{title:'FernSperre',text:'Übertragungsmeldungen aktiviert'}); localStorage.setItem('notify','1'); }
+  renderProfiles();
+});
+function value(x,suffix='') { return x == null ? '–' : x + suffix; }
+async function tool(action) {
+  const started = Date.now(), profile = state.profile;
+  const d = await req(action === 'ping' ? {cmd:'status'} : {cmd:'tools',action});
+  if (!authed || profile !== state.profile) return;
+  let lines;
+  if (action === 'ping') lines = ['Antwortzeit ' + (Date.now() - started) + ' ms'];
+  else if (action === 'metrics') lines = ['CPU  ' + value(d.cpu,' %') + '    GPU  ' + value(d.gpu,' %'),
+    'RAM  ' + value(d.ram,' %') + '    ' + value(d.ramUsed) + ' / ' + value(d.ramTotal,' GiB'),
+    '↓ ' + value(d.down,' KiB/s') + '    ↑ ' + value(d.up,' KiB/s'),
+    ...d.disks.map(x => x.drive + '  ' + x.free + ' / ' + x.total + ' GiB frei')];
+  else if (action === 'sensors') lines = [...d.temperatures.map(x => x.name + '  ' + x.celsius + ' °C'),
+    ...d.fans.map(x => x.name + '  ' + x.rpm + ' U/min'), ...d.health.map(x => x.name + '  ' + x.status)];
+  else if (action === 'updates') lines = ['Letzte Suche  ' + value(d.lastSearch),'Ausstehend  ' + value(d.pending),
+    'Neustart nötig  ' + (d.reboot == null ? '–' : d.reboot ? 'ja' : 'nein'),...d.titles];
+  else { toast(d.msg || 'Ausgeführt'); return; }
+  $('readout').textContent = lines.join('\n') || 'Keine Sensordaten verfügbar.';
+}
+for (const [id,actions] of Object.entries({
+  media:{prev:'Zurück',playPause:'Play / Pause',next:'Weiter',volumeDown:'Leiser',mute:'Ton an / aus',volumeUp:'Lauter',micMute:'Mikro stumm'},
+  slides:{slidePrev:'← Folie',slideNext:'Folie →'},
+  liveTools:{slidePrev:'← Folie',playPause:'Play / Pause',slideNext:'Folie →'},
+  diagnostics:{ping:'Verbindung',metrics:'Auslastung',sensors:'Sensoren',updates:'Updates'}
+})) for (const [op,label] of Object.entries(actions)) button($(id),label,() => tool(op));
+let pinch = 0, scale = 1;
+function distance(t) { return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY); }
+function zoom(x) {
+  scale = Math.min(4,Math.max(1,x));
+  $('liveBox').classList.toggle('zoom',scale>1);
+  $('liveImg').style.width = scale>1 ? scale*100+'%' : '';
+}
+$('liveImg').onclick = () => zoom(scale > 1 ? 1 : 2);
+$('liveBox').addEventListener('touchstart',e => { if (e.touches.length === 2) pinch = distance(e.touches)/scale; });
+$('liveBox').addEventListener('touchmove',e => {
+  if (pinch && e.touches.length === 2) { e.preventDefault(); zoom(distance(e.touches)/pinch); }
+},{passive:false});
+
+// Explicit folder exchange
+let directory = null, entries = [], removed = [], marks = [], task = null, generation = 0;
+const joinPath = (a,b) => a ? a + '/' + b : b;
+const bytes = n => n < 0 ? '?' : n < 1024 ? n + ' B' : n < 1048576 ? Math.ceil(n/1024)+' KiB' : (n/1048576).toFixed(1)+' MiB';
+const supported = /\.(txt|md|csv|pdf|png|jpe?g|webp|gif|heic|mp4|mov|m4a|mp3|ogg|wav|webm|docx|xlsx|pptx|odt|ods|zip)$/i;
+function resetExchange() {
+  generation++;
+  if (task) task.cancel = true;
+  directory = null; entries = []; removed = []; marks = [];
+  for (const id of ['listing','bookmarks','choice','transfer','readout','where']) $(id).replaceChildren();
+  $('newName').value = $('filterFile').value = '';
+  $('undo').disabled = true; $('progress').value = 0; zoom(1);
+}
+async function share(action,path,extra={}) {
+  const g = generation;
+  const d = await req({cmd:'share',action,path,...extra},action === 'cancel');
+  if (generation !== g || !authed) throw new Error('Freigabe erneut öffnen.');
+  return d;
+}
+async function browse(path) {
+  const d = await share('list',path);
+  directory = path; entries = d.items;
+  $('where').textContent = (path || d.name) + (d.more ? ' · erste 500 Einträge' : '');
+  $('filterFile').value = ''; renderFiles();
+}
+function opened() {
+  if (directory === null) throw new Error('Erst einen Ordner öffnen.');
+  return directory;
+}
+function newName() {
+  const n = $('newName').value.trim();
+  if (!n || /[\\/]/.test(n)) throw new Error('Oben einen neuen Namen eingeben.');
+  return n;
+}
+function renderFiles() {
+  const box = $('listing'); box.replaceChildren();
+  for (const item of entries.filter(x => x.name.toLowerCase().includes($('filterFile').value.toLowerCase()))) {
+    const path = joinPath(directory,item.name), row = el('div','entry'), actions = el('div','cluster');
+    row.append(el('strong','',(item.dir ? '▸ ' : '') + item.name),el('span','small',item.dir ? '' : '   ·   ' + bytes(item.size)),actions);
+    if (item.dir) button(actions,'Öffnen',() => browse(path));
+    button(actions,item.dir ? 'Ordner sichern' : 'Speichern',() => transfer(false,{path,item}));
+    if (!item.dir && item.size <= 65536 && /\.(png|jpe?g|txt|md|webp)$/i.test(item.name))
+      button(actions,'Vorschau',async () => {
+        const d = await share('get',path,{offset:0});
+        if (!d.done) throw new Error('Datei zu groß.');
+        if (/\.(txt|md)$/i.test(item.name)) row.append(el('pre','',new TextDecoder().decode(Uint8Array.from(atob(d.data),c=>c.charCodeAt(0)))));
+        else { const img = el('img'); img.src = 'data:image/' + item.name.split('.').pop().replace(/^jpg$/i,'jpeg') + ';base64,' + d.data; row.append(img); }
+      });
+    if (item.own) {
+      button(actions,'Umbenennen',async () => { await share('rename',path,{name:newName()}); await browse(directory); });
+      button(actions,'Papierkorb',async () => {
+        if (!await ask('In den Papierkorb?',item.name + ' kann während dieser Freigabe zurückgeholt werden.','Verschieben',true)) return;
+        await share('trash',path); removed.push(path); $('undo').disabled = false; await browse(directory);
+      });
+    }
+    box.append(row);
+  }
+  if (!box.childNodes.length) box.append(el('p','empty','Keine passenden Einträge'));
+}
+bind('openDir',() => browse(directory || ''));
+bind('parentDir',() => browse(opened().split('/').slice(0,-1).join('/')));
+bind('markDir',() => {
+  const path = opened();
+  marks = marks.includes(path) ? marks.filter(x=>x!==path) : [...marks,path];
+  $('bookmarks').replaceChildren();
+  marks.forEach(p => button($('bookmarks'),'★ ' + (p || '/'),() => browse(p)));
+});
+bind('makeDir',async () => { await share('mkdir',joinPath(opened(),newName())); $('newName').value = ''; await browse(directory); });
+bind('undo',async () => { await share('restore',removed[removed.length-1]); removed.pop(); $('undo').disabled = !removed.length; await browse(directory); });
+$('filterFile').oninput = renderFiles;
+async function inspectSelection() {
+  const g = generation, d = await nativeCall('share.selection');
+  if (g !== generation) throw new Error('Auswahl erneut prüfen.');
+  $('choice').textContent = d.files.length ? d.files.length + ' ausgewählt\n' + d.files.slice(0,6).map(x=>x.path).join('\n') +
+    (d.files.length>6 ? '\n…' : '') : 'Dateien wählen oder in einer anderen App teilen.';
+  $('target').textContent = d.dest ? 'Ziel ändern ✓' : 'Zielordner wählen';
+  return d;
+}
+for (const id of ['pickFiles','pickTree','target']) bind(id, async () => {
+  if (task) throw new Error('Übertragung läuft.');
+  await nativeCall('share.pick',{dest:id==='target',folder:id==='pickTree'});
+});
+bind('selection',inspectSelection);
+bind('forgetFiles',async () => { if (!task) { await nativeCall('share.clear'); await inspectSelection(); } });
+bind('sendQueue',() => transfer(true));
+bind('pauseQueue',() => { if (task) { task.pause = !task.pause; $('pauseQueue').textContent = task.pause ? 'Fortsetzen' : 'Pause'; } });
+bind('cancelQueue',() => { if (task) task.cancel = true; });
+async function checkpoint(job) {
+  while (job.pause && !job.cancel) await sleep(200);
+  if (job.cancel || !authed || job.g !== generation || document.hidden) throw new Error('Übertragung abgebrochen.');
+}
+async function collect(job,path,local,item) {
+  await checkpoint(job);
+  if (++job.count>1000) throw new Error('Zu viele Einträge.');
+  if (!item.dir) { job.queue.push({path,local,size:item.size}); return; }
+  const d = await share('list',path);
+  if (d.more) throw new Error('Dieser Ordner hat mehr als 500 Einträge.');
+  for (const child of d.items) await collect(job,joinPath(path,child.name),joinPath(local,child.name),child);
+}
+async function transfer(upload,source) {
+  if (task) throw new Error('Übertragung läuft.');
+  const base = opened(), job = task = {queue:[],count:0,g:generation};
+  $('pauseQueue').disabled = $('cancelQueue').disabled = false;
+  $('transfer').textContent = 'Prüfe Auswahl …';
+  try {
+    const {files,dest,revision} = await inspectSelection();
+    if (upload) job.queue = files.filter(f=>supported.test(f.path)).map(f=>({...f,path:joinPath(base,f.path)}));
+    else {
+      if (!dest) throw new Error('Erst einen Zielordner auf dem Handy wählen.');
+      await collect(job,source.path,source.item.name,source.item);
+    }
+    const queue = job.queue, total = queue.reduce((n,f)=>n+Math.max(f.size,0),0);
+    if (!queue.length || queue.length>500 || total>536870912) throw new Error('1 bis 500 unterstützte Dateien und maximal 512 MiB auswählen.');
+    const skipped = upload ? files.length - queue.length : 0;
+    await checkpoint(job);
+    if (!await ask(upload ? 'An ' + (state.pc || $('pcName').textContent) + ' senden?' : 'Auf dem Handy speichern?',
+      queue.length + ' Dateien · ' + (queue.some(f=>f.size<0) ? 'Größe unbekannt' : bytes(total)) +
+      (skipped ? ' · ' + skipped + ' nicht unterstützte übersprungen' : '') + ' · ' + queue.slice(0,3).map(f=>f.path).join(', ') +
+      (queue.length>3 ? ' …' : ''),upload?'Senden':'Speichern')) throw new Error('Abgebrochen.');
+    let sent = 0;
+    for (const [i,f] of queue.entries()) {
+      job.pending = upload ? f.path : null;
+      let offset = 0, done = false;
+      do {
+        await checkpoint(job);
+        const block = upload ? await nativeCall('share.read',{revision,id:f.id,offset}) : await share('get',f.path,{offset});
+        await checkpoint(job);
+        const part = {data:block.data,done:block.done,offset};
+        const r = upload ? await share('put',f.path,part) : await nativeCall('share.write',{...part,revision,path:f.local});
+        sent += r.offset-offset; offset = r.offset; done = block.done;
+        $('progress').value = total ? Math.min(1,sent/total) : (i+Number(done))/queue.length;
+        $('transfer').textContent = (i+1) + ' / ' + queue.length + ' · ' + bytes(sent) + '\n' + f.path;
+      } while (!done);
+      job.pending = null;
+    }
+    $('transfer').textContent = queue.length + ' Dateien übertragen · ' + bytes(sent);
+    $('progress').value = 1;
+    if (localStorage.getItem('notify')) FS.call('notice',{title:'FernSperre',text:$('transfer').textContent});
+    if (upload) await browse(base);
+  } catch(e) {
+    if (job.pending && job.g === generation && authed)
+      try { await share('cancel',job.pending); } catch (_) { /* Session cleanup handles disconnected peers. */ }
+    await FS.call('share.cancel',{});
+    if (job.g === generation) $('transfer').textContent = e.message + ' Bereits fertige Dateien bleiben erhalten.';
+    throw e;
+  } finally {
+    task = null; $('pauseQueue').textContent = 'Pause';
+    $('pauseQueue').disabled = $('cancelQueue').disabled = true;
+  }
+}
+
 
 function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); apps = []; appsLoaded = false; }
 
@@ -727,7 +1055,8 @@ let curTab = 'pPc';
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
   curTab = b.dataset.tab;
   document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === b));
-  ['pPc', 'pApps', 'pWins', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
+  ['pPc', 'pApps', 'pWins', 'pFiles', 'pTools', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
+  if (curTab === 'pFiles') inspectSelection().catch(failure);
   window.scrollTo(0, 0);
   if (curTab === 'pWins') loadWins();
   if (curTab === 'pApps' && !appsLoaded) loadApps();
@@ -799,6 +1128,7 @@ $('btnPair').onclick = async () => {
   b.disabled = false; b.textContent = 'Koppeln';
   if (!r.ok) { toast(r.err, true); return; }
   $('code').value = '';
+  resetExchange(); clearLists(); setPower(null);
   toast(r.strongbox ? 'Gekoppelt – Schlüssel im Sicherheitschip' : 'Gekoppelt – Schlüssel im Hardware-Schlüsselspeicher');
   await init();
 };
@@ -809,13 +1139,22 @@ $('btnHosts').onclick = async () => {
 };
 $('btnUnpair').onclick = async () => {
   if (!(await ask('Entkoppeln?', 'Dieses Handy wirklich vom PC entkoppeln? Danach musst du es am PC neu koppeln.', 'Entkoppeln', true))) return;
-  await FS.call('unpair'); clearLists(); await init();
+  if (task) return toast('Zuerst die Übertragung beenden.',true);
+  const result = await FS.call('unpair');
+  if (!result.ok) return toast(result.err,true);
+  FS.onLock(); setPower(null); await init();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
 
 async function init() {
   state = await FS.call('state');
+  favKey = !state.profile || state.profile === 'legacy' ? 'fav' : 'fav.' + state.profile;
+  fav = new Set(JSON.parse(localStorage.getItem(favKey) || '[]'));
+  updChecked = false;
+  $('upd').classList.add('hidden');
+  renderProfiles();
   const hs = state.hosts || [];
+  if (state.paired) { $('hLan').value = ''; $('hTs').value = ''; }
   const isTs = h => /^100\./.test(h) || /^fd7a:/i.test(h) || /\.ts\.net$/i.test(h);
   const lan = hs.find(h => !isTs(h)) || '', ts = hs.find(isTs) || '';
   $('sLan').value = $('hLan').value = lan || $('hLan').value;
