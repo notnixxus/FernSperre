@@ -433,14 +433,18 @@ namespace FernSperre
             switch (r.Str("cmd"))
             {
                 case "status":
+                    // Pair confirmation holds the pairing lock before taking Store.L.
+                    var pairing = core.PairingStatus();
+                    var addresses = Core.Addresses();
+                    bool agent = AgentAvailable;
                     lock (Store.L)
                         return Json.Ok(
                             "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "live", !s.LiveOff,
                             "cred", s.Cred == null ? null : (s.Cred.Domain + "\\" + s.Cred.User),
                             "pin", s.PinHash != null, "pinFails", s.PinFails,
                             "devices", s.Devices.Select(d => Json.Obj("id", d.Id, "name", d.Name, "created", d.Created, "seen", d.LastSeen)).ToList(),
-                            "addresses", Core.Addresses(), "port", K.Port, "agent", AgentAvailable,
-                            "pairing", core.PairingStatus());
+                            "addresses", addresses, "port", K.Port, "agent", agent,
+                            "pairing", pairing);
                 case "pair-start":
                     return Json.Ok("code", core.StartPairing());
                 case "pair-status":
