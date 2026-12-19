@@ -190,6 +190,44 @@ namespace FernSperre
 
         public bool? Locked() { return Native.SessionLocked(Native.ConsoleSession()); }
 
+        // ------------------------------------------------------------------ remote control: pipe to the agent
+        // A new pipe with a random name per session (nobody can sit on it beforehand). Only the agent of the
+        // console session may connect: same ACL as the agent pipe, plus a check of program and session.
+        public Stream RemoteAgent(string deviceName, out string err)
+        {
+            err = null;
+            uint s = Native.ConsoleSession();
+            if (CurrentAgent() == null) { err = "Das Hintergrundprogramm am PC ist nicht erreichbar."; return null; }
+            string name = K.RemotePipe + "." + Crypto.Hex(Crypto.Rand(8));
+            NamedPipeServerStream p = null;
+            try
+            {
+                p = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous, 1 << 20, 1 << 20, AgentPipeSecurity());
+                var wait = p.WaitForConnectionAsync();
+                var res = AgentCall(Json.Obj("op", "remote-start", "pipe", name, "device", deviceName), 5000);
+                if (res.Bool("ok") != true) { err = res.Str("err") ?? "Das Hintergrundprogramm konnte die Fernsteuerung nicht starten."; p.Dispose(); return null; }
+                if (!wait.Wait(8000)) { err = "Das Hintergrundprogramm meldet sich nicht."; p.Dispose(); return null; }
+                uint pid, sess;
+                if (!Native.GetNamedPipeClientProcessId(p.SafePipeHandle, out pid) ||
+                    !Native.GetNamedPipeClientSessionId(p.SafePipeHandle, out sess) ||
+                    sess != s || !K.SamePath(Native.ProcessImage(pid), K.InstallExe))
+                {
+                    Log.W("WARNUNG: Fremdes Programm an der Fernsteuerungs-Leitung – abgewiesen.");
+                    err = "Sicherheitsprüfung am PC fehlgeschlagen.";
+                    p.Dispose();
+                    return null;
+                }
+                return p;
+            }
+            catch (Exception ex)
+            {
+                if (p != null) try { p.Dispose(); } catch { }
+                err = "Fernsteuerung am PC nicht startbar: " + ex.Message;
+                return null;
+            }
+        }
+
         // ------------------------------------------------------------------ shutdown / restart (as SYSTEM, works while locked)
         public string Power(string action, int delaySec, string comment)
         {
@@ -435,7 +473,7 @@ namespace FernSperre
                 case "status":
                     lock (Store.L)
                         return Json.Ok(
-                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "live", !s.LiveOff,
+                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "control", s.ControlOn,
                             "cred", s.Cred == null ? null : (s.Cred.Domain + "\\" + s.Cred.User),
                             "pin", s.PinHash != null, "pinFails", s.PinFails,
                             "devices", s.Devices.Select(d => Json.Obj("id", d.Id, "name", d.Name, "created", d.Created, "seen", d.LastSeen)).ToList(),
@@ -468,8 +506,8 @@ namespace FernSperre
                         var unl = r.Bool("unlock");
                         if (rem != null) { s.RemoteEnabled = rem.Value; Log.W("Fernzugriff " + (rem.Value ? "aktiviert" : "pausiert") + " (" + who + ")"); }
                         if (unl != null) { s.UnlockEnabled = unl.Value; Log.W("Entsperren per Handy " + (unl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
-                        var live = r.Bool("live");
-                        if (live != null) { s.LiveOff = !live.Value; Log.W("Live-Ansicht von Fenstern " + (live.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
+                        var ctl = r.Bool("control");
+                        if (ctl != null) { s.ControlOn = ctl.Value; Log.W("Fernsteuerung " + (ctl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
                         Store.Save();
                     }
                     return Json.Ok();

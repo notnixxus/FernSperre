@@ -22,6 +22,8 @@ namespace FernSperre
         string Unlock(Cred c);
         /// action: shutdown | restart | cancel. null = success, otherwise an error message
         string Power(string action, int delaySec, string comment);
+        /// Stream to the remote-control part of the agent in the console session; null and err on failure.
+        Stream RemoteAgent(string deviceName, out string err);
     }
 
     /// Network side: minimal HTTP server, pairing, authenticated + encrypted commands.
@@ -74,6 +76,9 @@ namespace FernSperre
         {
             running = false;
             try { listener.Close(); } catch { }
+            RemoteSession r;
+            lock (remoteLock) r = activeRemote;
+            if (r != null) r.End("Der FernSperre-Dienst wird beendet.");
         }
 
         static bool AllowedAddress(IPAddress ip, bool test)
@@ -169,6 +174,7 @@ namespace FernSperre
                     o += r;
                 }
                 if (method == "GET" && path.StartsWith("/update/")) { ServeUpdate(ns, c, ip, path.Substring(8)); return; }
+                if (method == "GET" && path.StartsWith("/remote/")) { RemoteStream(ns, c, ip, path.Substring(8)); return; }
                 int code; string resp;
                 Handle(ip, method, path, body, out code, out resp);
                 Respond(ns, code, resp);
@@ -503,7 +509,7 @@ namespace FernSperre
                     PowerState(out pk, out left);
                     return Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
                         "unlock", Store.S.UnlockEnabled && Store.S.Cred != null && Store.S.PinHash != null, "remote", Store.S.RemoteEnabled,
-                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets(), "live", !Store.S.LiveOff);
+                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets(), "control", Store.S.ControlOn && Store.S.PinHash != null);
                 }
 
                 case "power":
@@ -541,6 +547,9 @@ namespace FernSperre
                 case "update-info":
                     return UpdateInfo(dev, req, ip);
 
+                case "remote-open":
+                    return RemoteOpen(dev, req, ip);
+
                 case "launch":
                 {
                     string id = req.Str("id");
@@ -564,48 +573,111 @@ namespace FernSperre
                     if (cmd == "close") Log.W(dev.Name + ": Fenster schließen " + (res.Str("title") ?? ""));
                     return res;
                 }
-
-                case "shot":
-                    return LiveShot(dev, req, ip);
             }
             return Json.Err("Unbekannter Befehl.");
         }
 
-        // live view: the person at the PC learns when a phone starts watching a window (again after a pause of 60 s)
-        readonly Dictionary<string, long> liveSeen = new Dictionary<string, long>();
+        // ------------------------------------------------------------------ remote control (see RemoteSession)
+        // 1. "remote-open" over the normal encrypted API: unlock password, fresh ECDH keys, one-time ticket (30 s).
+        // 2. The phone connects to GET /remote/<device>/<ticket> and must prove the session keys with its first
+        //    message before anything starts. A ticket seen on the network is useless without those keys.
+        class RemoteTicket { public Device Dev; public IPAddress Ip; public byte[] Keys; public long Expires; }
+        readonly object remoteLock = new object();
+        readonly Dictionary<string, RemoteTicket> remoteTickets = new Dictionary<string, RemoteTicket>();
+        RemoteSession activeRemote;
 
-        Dictionary<string, object> LiveShot(Device dev, Dictionary<string, object> req, IPAddress ip)
+        Dictionary<string, object> RemoteOpen(Device dev, Dictionary<string, object> req, IPAddress ip)
         {
-            if (Store.S.LiveOff) return Json.Err("Live-Ansicht ist am PC ausgeschaltet (Verwaltung).");
-            long? h = req.Long("h");
-            if (h == null) return Json.Err("Ungültiges Fenster.");
-            if (host.Locked() == true) return Json.Ok("state", "locked");
-            string prev = req.Str("prev");
-            if (prev != null && !Regex.IsMatch(prev, "^[0-9a-f]{16}$")) prev = null;
-            var res = Agent(Json.Obj("op", "shot", "h", h.Value, "w", req.Long("w") ?? 720, "q", req.Long("q") ?? 60, "prev", prev));
-            if (res.Bool("ok") == true && res.Str("state") != "same")
+            Log.W(dev.Name + " (" + ip + "): Fernsteuerung angefordert");
+            var s = Store.S;
+            if (!s.ControlOn) return Json.Err("Die Fernsteuerung ist am PC ausgeschaltet (Verwaltung).");
+            if (s.PinHash == null) return Json.Err("Am PC ist noch kein Entsperr-Passwort festgelegt (Verwaltung). Die Fernsteuerung braucht es.");
+            var epub = Crypto.UnB64(req.Str("epub"));
+            if (epub == null || epub.Length != 65 || epub[0] != 4) return Json.Err("Ungültiger Sitzungsschlüssel.");
+            string pinErr = CheckPin(dev, req.Str("pw"), ip);
+            if (pinErr != null) return Json.Err(pinErr);
+            bool? locked = host.Locked();
+            if (locked == true) return Json.Err("Der PC ist gesperrt. Erst entsperren, dann fernsteuern.");
+            if (locked == null) return Json.Err("Am PC ist niemand angemeldet.");
+            if (!host.AgentAvailable) return Json.Err("Das Hintergrundprogramm am PC startet noch. Bitte gleich nochmal versuchen.");
+            lock (remoteLock)
+                if (activeRemote != null && !activeRemote.Ended && activeRemote.Dev.Id != dev.Id)
+                    return Json.Err("Gerade steuert schon „" + activeRemote.Dev.Name + "“ diesen PC.");
+
+            byte[] z, pcPub;
+            using (var e = new Crypto.Ecdh())
             {
-                string key = dev.Id + ":" + h.Value;
-                long now = K.NowMs();
-                bool fresh;
-                lock (liveSeen)
-                {
-                    long last;
-                    fresh = !liveSeen.TryGetValue(key, out last) || now - last > 60000;
-                    liveSeen[key] = now;
-                    if (liveSeen.Count > 200)
-                        foreach (var k in liveSeen.Where(x => now - x.Value > 60000).Select(x => x.Key).ToList()) liveSeen.Remove(k);
-                }
-                if (fresh)
-                {
-                    string title = res.Str("title") ?? "";
-                    Log.W(dev.Name + " (" + ip + "): Live-Ansicht von „" + title + "“");
-                    NotifyAsync(dev.Name + " sieht sich „" + (title.Length > 60 ? title.Substring(0, 60) + "…" : title) + "“ live an.");
-                }
+                try { z = e.Derive(epub); }
+                catch { Fail(ip, "Fernsteuerung: ungültiger Schlüssel"); return Json.Err("Ungültiger Sitzungsschlüssel."); }
+                pcPub = e.PublicRaw;
             }
-            else if (res.Bool("ok") == true)
-                lock (liveSeen) liveSeen[dev.Id + ":" + h.Value] = K.NowMs();
-            return res;
+            string ticket = Crypto.Hex(Crypto.Rand(16));
+            var macKey = Crypto.UnB64(dev.Mac);
+            var salt = Crypto.Hmac(macKey, Crypto.U8("remote\n" + dev.Id + "\n" + ticket));
+            var keys = Crypto.Hkdf(z, salt, Crypto.Concat(Crypto.U8("FernSperre/v1/remote"), epub, pcPub), 128);
+            Array.Clear(z, 0, z.Length);
+            Array.Clear(salt, 0, salt.Length);
+            long now = K.NowMs();
+            lock (remoteLock)
+            {
+                foreach (var k in remoteTickets.Where(x => x.Value.Expires < now).Select(x => x.Key).ToList())
+                {
+                    Array.Clear(remoteTickets[k].Keys, 0, 128);
+                    remoteTickets.Remove(k);
+                }
+                if (remoteTickets.Count >= 8) return Json.Err("Zu viele offene Anfragen. Bitte kurz warten.");
+                remoteTickets[ticket] = new RemoteTicket { Dev = dev, Ip = ip, Keys = keys, Expires = now + 30000 };
+            }
+            return Json.Ok("epub", Crypto.B64(pcPub), "ticket", ticket);
+        }
+
+        void RemoteStream(NetworkStream ns, Socket c, IPAddress ip, string rest)
+        {
+            var m = Regex.Match(rest, "^([0-9a-f]{32})/([0-9a-f]{32})$");
+            RemoteTicket t = null;
+            if (m.Success)
+                lock (remoteLock)
+                {
+                    RemoteTicket x;
+                    if (remoteTickets.TryGetValue(m.Groups[2].Value, out x) && x.Expires > K.NowMs() &&
+                        x.Dev.Id == m.Groups[1].Value && x.Ip.Equals(ip)) t = x;
+                }
+            if (t == null) { Fail(ip, "ungültige Fernsteuerungs-Anfrage"); Respond(ns, 404, "{}"); return; }
+            if (!Store.S.RemoteEnabled || !Store.S.ControlOn) { Respond(ns, 403, "{}"); return; } // switched off since remote-open
+
+            var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\n\r\n");
+            ns.Write(h, 0, h.Length);
+            ns.Flush();
+            c.NoDelay = true;
+            c.ReceiveTimeout = 8000;
+            c.SendTimeout = 15000;
+            RemoteChannel ch;
+            lock (remoteLock) ch = new RemoteChannel(ns, t.Keys, true);
+            byte[] hello = null;
+            try { hello = ch.Read(); } catch { }
+            if (hello == null || hello[0] != RM.Ctrl || !RM.FromPhone(hello[0], hello.Length))
+            {
+                ch.Dispose();
+                Fail(ip, "Fernsteuerung: Handy konnte die Sitzungsschlüssel nicht nachweisen");
+                return;
+            }
+            RemoteSession session;
+            lock (remoteLock)
+            {
+                if (!remoteTickets.Remove(m.Groups[2].Value)) { ch.Dispose(); return; } // used meanwhile
+                Array.Clear(t.Keys, 0, t.Keys.Length);
+                if (activeRemote != null && !activeRemote.Ended && activeRemote.Dev.Id != t.Dev.Id)
+                {
+                    try { ch.Write(RM.TextMsg(RM.End, "Gerade steuert schon „" + activeRemote.Dev.Name + "“ diesen PC.")); } catch { }
+                    ch.Dispose();
+                    return;
+                }
+                if (activeRemote != null) activeRemote.End("Neue Sitzung vom selben Handy.");
+                session = activeRemote = new RemoteSession(host, t.Dev, ip, c, ch, hello, Fail);
+            }
+            Success(ip);
+            try { session.Run(); }
+            finally { lock (remoteLock) if (activeRemote == session) activeRemote = null; }
         }
 
         void PowerState(out string kind, out int secondsLeft)
@@ -678,17 +750,19 @@ namespace FernSperre
                 string msg;
                 if (s.PinFails >= 6)
                 {
+                    // both things the password guards go off, or guessing could simply go on through the other one
                     s.UnlockEnabled = false;
+                    s.ControlOn = false;
                     s.PinFails = 0;
                     s.PinBlockedUntil = 0;
-                    msg = "Falsches Entsperr-Passwort. Entsperren per Handy ist jetzt abgeschaltet – am PC in der Verwaltung wieder einschalten.";
-                    Log.W("Entsperren per Handy abgeschaltet (6 falsche Entsperr-Passwörter)");
-                    NotifyAsync("Entsperren per Handy wurde abgeschaltet: 6 falsche Entsperr-Passwörter von " + dev.Name + ".");
+                    msg = "Falsches Entsperr-Passwort. Entsperren und Fernsteuern per Handy sind jetzt abgeschaltet – am PC in der Verwaltung wieder einschalten.";
+                    Log.W("Entsperren und Fernsteuerung per Handy abgeschaltet (6 falsche Entsperr-Passwörter)");
+                    NotifyAsync("Entsperren und Fernsteuerung per Handy wurden abgeschaltet: 6 falsche Entsperr-Passwörter von " + dev.Name + ".");
                 }
                 else if (s.PinFails % 3 == 0)
                 {
                     s.PinBlockedUntil = now + 5 * 60000;
-                    msg = "Falsches Entsperr-Passwort. Entsperren ist jetzt 5 Minuten gesperrt.";
+                    msg = "Falsches Entsperr-Passwort. Entsperren und Fernsteuern sind jetzt 5 Minuten gesperrt.";
                     NotifyAsync("Warnung: 3 falsche Entsperr-Passwörter von " + dev.Name + ".");
                 }
                 else msg = "Falsches Entsperr-Passwort (noch " + (3 - s.PinFails % 3) + " Versuch(e) bis zur Pause).";

@@ -35,12 +35,6 @@ namespace FernSperre
         [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);
-        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT val, int size);
-        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-        [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint affinity);
-        [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
 
         public static bool TestMode;
 
@@ -59,7 +53,6 @@ namespace FernSperre
                     case "focus":
                     case "minimize":
                     case "close": return WindowOp(r.Str("op"), r.Long("h") ?? 0);
-                    case "shot": return Shot(r.Long("h") ?? 0, (int)(r.Long("w") ?? 720), (int)(r.Long("q") ?? 60), r.Str("prev"));
                 }
                 return Json.Err("Unbekannt");
             }
@@ -181,98 +174,6 @@ namespace FernSperre
             }
             return Json.Ok("title", w.Title);
         }
-
-        // ---------------- live view: picture of one window, small JPEG, only when it changed
-        static Dictionary<string, object> Shot(long hv, int maxW, int quality, string prev)
-        {
-            var w = Windows().FirstOrDefault(x => x.H == hv);
-            if (w == null) return Json.Err("Fenster gibt es nicht mehr.");
-            var h = new IntPtr(hv);
-            if (IsIconic(h)) return Json.Ok("title", w.Title, "state", "min");
-            uint aff;
-            if (GetWindowDisplayAffinity(h, out aff) && aff != 0) return Json.Ok("title", w.Title, "state", "protected");
-            maxW = Math.Max(240, Math.Min(1600, maxW));
-            quality = Math.Max(30, Math.Min(85, quality));
-
-            // per-monitor DPI aware for this call, so window size and picture match on scaled screens (Windows 10 1607+)
-            IntPtr oldCtx = IntPtr.Zero;
-            try { oldCtx = SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
-            try
-            {
-                RECT r;
-                if (!GetWindowRect(h, out r)) return Json.Err("Fenster nicht lesbar.");
-                int ww = r.Right - r.Left, wh = r.Bottom - r.Top;
-                if (ww <= 0 || wh <= 0 || ww > 16384 || wh > 16384) return Json.Ok("title", w.Title, "state", "min");
-                using (var full = new Bitmap(ww, wh, PixelFormat.Format32bppRgb))
-                {
-                    using (var g = Graphics.FromImage(full))
-                    {
-                        IntPtr hdc = g.GetHdc();
-                        bool ok;
-                        try { ok = PrintWindow(h, hdc, 2 /*PW_RENDERFULLCONTENT*/); }
-                        finally { g.ReleaseHdc(hdc); }
-                        if (!ok) return Json.Err("Windows liefert für dieses Fenster kein Bild.");
-                    }
-                    // cut off the invisible resize border of Windows 10/11 windows
-                    var crop = new Rectangle(0, 0, ww, wh);
-                    RECT f;
-                    if (DwmGetWindowAttribute(h, 9 /*DWMWA_EXTENDED_FRAME_BOUNDS*/, out f, Marshal.SizeOf(typeof(RECT))) == 0)
-                    {
-                        var fr = new Rectangle(f.Left - r.Left, f.Top - r.Top, f.Right - f.Left, f.Bottom - f.Top);
-                        fr.Intersect(crop);
-                        if (fr.Width > 16 && fr.Height > 16) crop = fr;
-                    }
-                    double scale = Math.Min(1.0, Math.Min((double)maxW / crop.Width, (maxW * 2.2) / crop.Height));
-                    int tw = Math.Max(1, (int)Math.Round(crop.Width * scale)), th = Math.Max(1, (int)Math.Round(crop.Height * scale));
-                    using (var small = new Bitmap(tw, th, PixelFormat.Format24bppRgb))
-                    {
-                        using (var g = Graphics.FromImage(small))
-                        {
-                            g.InterpolationMode = scale < 1 ? InterpolationMode.HighQualityBilinear : InterpolationMode.NearestNeighbor;
-                            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                            g.DrawImage(full, new Rectangle(0, 0, tw, th), crop, GraphicsUnit.Pixel);
-                        }
-                        bool dark = IsDark(small);
-                        byte[] jpg = Jpeg(small, quality);
-                        string id;
-                        using (var sha = SHA256.Create()) id = Crypto.Hex(sha.ComputeHash(jpg)).Substring(0, 16);
-                        if (id == prev) return Json.Ok("title", w.Title, "state", "same", "id", id);
-                        return Json.Ok("title", w.Title, "state", dark ? "dark" : "ok", "id", id,
-                                       "img", Convert.ToBase64String(jpg), "w", tw, "h", th, "ow", crop.Width, "oh", crop.Height);
-                    }
-                }
-            }
-            finally
-            {
-                if (oldCtx != IntPtr.Zero) try { SetThreadDpiAwarenessContext(oldCtx); } catch { }
-            }
-        }
-
-        static byte[] Jpeg(Bitmap b, int quality)
-        {
-            var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-            using (var ep = new EncoderParameters(1))
-            using (var ms = new MemoryStream())
-            {
-                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
-                b.Save(ms, codec, ep);
-                return ms.ToArray();
-            }
-        }
-
-        /// Locked PC or a program that hides its content: Windows hands out a black picture.
-        static bool IsDark(Bitmap b)
-        {
-            int bright = 0, n = 0;
-            for (int y = 0; y < 12; y++)
-                for (int x = 0; x < 12; x++)
-                {
-                    var c = b.GetPixel(Math.Min(b.Width - 1, (x * 2 + 1) * b.Width / 24), Math.Min(b.Height - 1, (y * 2 + 1) * b.Height / 24));
-                    n++;
-                    if (c.R + c.G + c.B > 24) bright++;
-                }
-            return bright == 0 && n > 0;
-        }
     }
 
     /// Tray program in the user's session, started by the service. Only takes orders from the service.
@@ -326,6 +227,7 @@ namespace FernSperre
                                 ui.Post(_ => icon.ShowBalloonTip(6000, "FernSperre", text, ToolTipIcon.Info), null);
                                 res = Json.Ok();
                             }
+                            else if (req.Str("op") == "remote-start") res = RemoteAgent.Start(req.Str("pipe"), req.Str("device"), ui);
                             else res = AgentOps.Handle(req);
                             Msg.Write(p, Json.Write(res));
                         }
@@ -359,6 +261,29 @@ namespace FernSperre
         public void Notify(string text) { Log.W("[Hinweis] " + text); }
         public bool? Locked() { return Native.SessionLocked(Native.ConsoleSession()); }
         public string Unlock(Cred c) { return null; }
+
+        /// In-process agent over a private pipe: real pictures, but no mouse or keyboard input.
+        public Stream RemoteAgent(string deviceName, out string err)
+        {
+            err = null;
+            string name = K.RemotePipe + ".test." + Crypto.Hex(Crypto.Rand(8));
+            var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    using (var c = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
+                    {
+                        c.Connect(5000);
+                        new RemoteAgent(c, deviceName, null, true).Run();
+                    }
+                }
+                catch (Exception ex) { Log.W("[Test] Fernsteuerung: " + ex.Message); }
+            }) { IsBackground = true };
+            t.Start();
+            if (!server.WaitForConnectionAsync().Wait(8000)) { server.Dispose(); err = "Test-Agent meldet sich nicht."; return null; }
+            return server;
+        }
         bool testPowerPending;
         public string Power(string action, int delaySec, string comment)
         {

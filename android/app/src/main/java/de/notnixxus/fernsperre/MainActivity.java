@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private volatile boolean authed = false;
+    private boolean resumed;
     private boolean prompting = false;
     private volatile boolean askingPerm = false;
     private volatile CountDownLatch permLatch;
@@ -101,8 +102,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (paired() && !authed && !prompting && !askingPerm) prompt();
     }
 
@@ -122,6 +130,7 @@ public class MainActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation") // Android 11-15 call this; 16+ use OnBackInvokedCallback
     public void onBackPressed() { // Android 11 and 12 only; newer versions use the callback above
         if (backHooked) js("FS.onBack()");
         else super.onBackPressed();
@@ -260,6 +269,28 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** Answer for a failed request to the PC: ask for the fingerprint again, show the error, or give up on the keys. */
+    private String callFailed(Exception e) throws Exception {
+        if (causedBy(e, KeyPermanentlyInvalidatedException.class)) {
+            KeyVault.delete();
+            throw new IllegalStateException("Die Schlüssel wurden von Android ungültig gemacht (Bildschirmsperre geändert?). Bitte neu koppeln.");
+        }
+        JSONObject r = new JSONObject();
+        if (causedBy(e, UserNotAuthenticatedException.class)) {
+            authed = false;
+            r.put("ok", false);
+            r.put("needAuth", true);
+            return r.toString();
+        }
+        if (e instanceof Proto.ProtoException) {
+            r.put("ok", false);
+            r.put("err", e.getMessage());
+            r.put("offline", ((Proto.ProtoException) e).unreachable);
+            return r.toString();
+        }
+        throw e;
+    }
+
     private String handle(String method, String arg) throws Exception {
         JSONObject r = new JSONObject();
         switch (method) {
@@ -329,27 +360,63 @@ public class MainActivity extends Activity {
                     r.put("ok", true);
                     r.put("data", data);
                 } catch (Exception e) {
-                    if (causedBy(e, KeyPermanentlyInvalidatedException.class)) {
-                        KeyVault.delete();
-                        throw new IllegalStateException("Die Schlüssel wurden von Android ungültig gemacht (Bildschirmsperre geändert?). Bitte neu koppeln.");
-                    }
-                    if (causedBy(e, UserNotAuthenticatedException.class)) {
-                        authed = false;
-                        r.put("ok", false);
-                        r.put("needAuth", true);
-                        return r.toString();
-                    }
-                    if (e instanceof Proto.ProtoException) {
-                        r.put("ok", false);
-                        r.put("err", e.getMessage());
-                        r.put("offline", ((Proto.ProtoException) e).unreachable);
-                        return r.toString();
-                    }
-                    throw e;
+                    return callFailed(e);
                 }
                 return r.toString();
             }
-            case "back": { // the page has an overlay open (live view): back closes it instead of the app
+            case "remote": { // remote control: handshake here, the session itself runs in RemoteActivity
+                if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
+                if (!authed) {
+                    r.put("ok", false);
+                    r.put("needAuth", true);
+                    return r.toString();
+                }
+                ensureLocalNetwork();
+                String dev = prefs.getString("dev", "");
+                List<String> hs = hosts();
+                int[] used = {0};
+                KeyVault kv = new KeyVault();
+                RemoteChannel.Handshake hk = new RemoteChannel.Handshake();
+                JSONObject q = new JSONObject();
+                q.put("cmd", "remote-open");
+                q.put("pw", new JSONObject(arg).optString("pw", ""));
+                q.put("epub", Proto.b64(hk.pub));
+                String ticket;
+                byte[] pcPub, salt;
+                try {
+                    JSONObject d = new JSONObject(Proto.call(hs, dev, kv, q.toString(), used));
+                    if (!d.optBoolean("ok", false)) {
+                        r.put("ok", false);
+                        r.put("err", d.optString("err", "Der PC hat die Fernsteuerung abgelehnt."));
+                        return r.toString();
+                    }
+                    ticket = d.optString("ticket", "");
+                    pcPub = Proto.unb64(d.optString("epub", ""));
+                    // binds the session keys to this pairing: only the paired PC can compute the same salt
+                    salt = kv.mac(Proto.u8("remote\n" + dev + "\n" + ticket));
+                } catch (Exception e) {
+                    return callFailed(e);
+                }
+                if (used[0] > 0) saveHosts(hs, used[0]);
+                byte[] okm = hk.derive(pcPub, salt);
+                RemoteChannel ch;
+                try {
+                    ch = RemoteChannel.open(hs.get(used[0]), dev, ticket, okm, RemoteActivity.hello(RemoteActivity.qualityPref(this)));
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Fernsteuerung: Verbindung zum PC fehlgeschlagen (" + e.getMessage() + ")");
+                } finally {
+                    java.util.Arrays.fill(okm, (byte) 0);
+                    java.util.Arrays.fill(salt, (byte) 0);
+                }
+                RemoteActivity.handOver(new RemoteActivity.Pending(ch, prefs.getString("pcName", "")));
+                runOnUiThread(() -> {
+                    if (resumed) startActivity(new Intent(this, RemoteActivity.class));
+                    else RemoteActivity.discard(); // app left meanwhile: never keep a session open unseen
+                });
+                r.put("ok", true);
+                return r.toString();
+            }
+            case "back": { // the page has an overlay open: back closes it instead of the app
                 boolean on = "1".equals(arg);
                 runOnUiThread(() -> setBackHook(on));
                 r.put("ok", true);
