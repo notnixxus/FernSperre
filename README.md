@@ -14,6 +14,8 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 ## Inhalt
 
+- [Downloads](#downloads)
+- [Neu in 1.10.1 Alpha](#neu-in-1101-alpha)
 - [Was FernSperre kann](#was-fernsperre-kann)
 - [So sieht es aus](#so-sieht-es-aus)
 - [Einrichten in 5 Schritten](#einrichten-in-5-schritten)
@@ -30,7 +32,62 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 ---
 
+## Downloads
+
+| Version | Windows | Android |
+|---|---|---|
+| **Stabil** | [v1.10.0 – EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.0/FernSperre.exe) | [v1.9.1 – APK](https://github.com/notnixxus/FernSperre/releases/download/v1.9.1/FernSperre.apk) |
+| **1.10.1 Alpha** | [EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre.exe) | [Alpha-APK](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre-Alpha.apk) |
+
+[Alle Releases](https://github.com/notnixxus/FernSperre/releases) · [SHA-256-Prüfsummen für die Alpha](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/SHA256SUMS.txt)
+
+**Windows 10/11 (x64) · Android 11 oder neuer**
+
+## Neu in 1.10.1 Alpha
+
+Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-alpha) erweitert FernSperre um Dateiaustausch, Werkzeuge und mehrere PC-Profile. Die Android-App „FernSperre Alpha“ kann parallel zur regulären App installiert werden und erhält eine eigene Kopplung. Die Alpha-EXE aktualisiert die vorhandene FernSperre-Installation am PC einschließlich Windows-Dienst und Anmeldebaustein.
+
+| Funktion | Möglichkeiten |
+|---|---|
+| 📁 **Dateien und Ordner** | Austauschordner durchsuchen, ausgewählte Dateien und Ordner in beide Richtungen übertragen, suchen, Favoriten für die Sitzung, kleine Bilder und Texte als Vorschau ansehen. |
+| ⏸️ **Übertragungen** | Fortschritt, Pause und Abbruch, Teilen aus anderen Android-Apps, neue Uploads umbenennen oder während der Freigabe zurückholen. |
+| 🖥️ **Live-Ansicht und Werkzeuge** | Zoom, Schwenken, Fensteraktionen, Wiedergabe- und Lautstärkesteuerung, PowerPoint-Folien im Vordergrund und Mikrofonstummschaltung. |
+| 📊 **Systemdiagnose** | CPU, GPU, RAM, Netzwerk, Laufwerke, Sensoren und Windows-Update-Status, soweit Windows die Werte liefert. |
+| ⏱️ **Timer** | Neustart oder Herunterfahren mit 30 Sekunden bis zwei Stunden Vorlauf, inklusive Abbruch. |
+| 📱 **Mehrere PCs** | Eigene Profile mit Symbol, Farbe und Programmfavoriten, Homescreen-Widget und Benachrichtigungen. |
+| 🔐 **Gerätesicherheit** | Individuelle Rechte, Gastzugang, Inaktivitätslimit und sofortiges Pausieren des Fernzugriffs. |
+
+### Dateien zwischen PC und Handy übertragen
+
+1. Installiere die Alpha-EXE und die separate Alpha-APK, anschließend kopple das Handy.
+2. Wähle am PC unter **Gekoppelte Handys → Rechte…** das Recht **Dateifreigabe**. Für Medien und Diagnose gibt es das separate Recht **Werkzeuge**.
+3. Tippe auf dem Handy unter **Dateien** auf **Ordner öffnen**. Bestätige am entsperrten PC die Anfrage, wähle einen Austauschordner und öffne ihn am Handy erneut.
+4. Zum Senden wählst du Dateien, Fotos oder einen Ordner am Handy und bestätigst **Senden**. Zum Empfangen wählst du einen Zielordner am Handy und anschließend **Speichern** oder **Ordner sichern** beim gewünschten PC-Eintrag.
+
+Die Freigabe endet nach zehn Minuten oder über **Sofort beenden** am PC. Es kann jeweils eine Datei- oder Werkzeugsitzung aktiv sein. Pro Übertragung sind bis zu 500 unterstützte Dateien und 512 MiB möglich. Pro PC-Freigabe sind maximal 512 MiB Upload möglich. Leere Ordner, versteckte Dateien und nicht unterstützte Formate werden ausgelassen. Vorhandene PC-Dateien werden vor Überschreiben geschützt.
+
+### Alpha testen und später den Originalschlüssel nachtragen
+
+Die Alpha wurde mit einer eigenen Android-Signatur gebaut. Für ein späteres Update der regulären APK benötigst du den ursprünglichen Keystore und Alias. Kopiere dafür lokal `android/signing.properties.example` nach `android/signing.properties`, trage die Daten des Originalschlüssels ein und baue die reguläre App aus den Alpha-Quellen neu. Die lokale Konfigurationsdatei und der Schlüssel bleiben außerhalb von Git. Bei der regulären App bleiben Paketname und Signatur für ein Update identisch.
+
+[Ausführliche Alpha-Anleitung mit Signierung, Build und Testablauf](https://github.com/notnixxus/FernSperre/blob/v1.10.1-alpha/docs/alpha-1.10.1.md)
+
+| Automatische Prüfung beim Alpha-Release | Ergebnis |
+|---|---|
+| Kernlogik, Berechtigungen, Dateien, Werkzeuge und Profile | 131 Prüfungen bestanden |
+| Protokolltest mit der fertigen Windows-EXE | 32 Prüfungen bestanden |
+| Oberfläche mit simulierter Gegenstelle | Bestanden |
+| APK-Signatur und erneute SHA-256-Prüfung der GitHub-Downloads | Bestanden |
+
+Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Freie Maus- und Tastatursteuerung, automatische Synchronisierung, Streaming und dedizierte OBS-/Spotify-Anbindungen sind weitere Entwicklungsideen.
+
+[Alpha-Quellcode und Hinweise](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha) · [Pull Request #2](https://github.com/notnixxus/FernSperre/pull/2)
+
+---
+
 ## Was FernSperre kann
+
+Die folgenden Funktionen und Anleitungen gelten für die reguläre Version. Die Neuerungen der Alpha sind im Abschnitt oben beschrieben.
 
 | Funktion | Was passiert am PC |
 |---|---|
@@ -42,13 +99,15 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 | **Fenster steuern** | Offene Fenster nach vorne holen, minimieren oder schließen. |
 | **Live-Ansicht** | Ein offenes Fenster live auf dem Handy ansehen, auch wenn es am PC verdeckt ist. |
 | **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
-| **App aktualisieren** | Die PC-Software bringt die passende App-Version mit. Die App lädt sie mit einem Tipp vom eigenen PC. |
+| **App aktualisieren** | Wenn eine passende APK in der PC-Software eingebettet ist, lädt die App sie mit einem Tipp vom eigenen PC. |
 
 Dazu kommt am PC eine Verwaltung: Handys koppeln und entfernen, Passwörter festlegen, Fernzugriff pausieren und ein Protokoll aller Zugriffe ansehen.
 
 ---
 
 ## So sieht es aus
+
+Die Screenshots zeigen die reguläre Oberfläche vor der Alpha.
 
 ### Handy
 
@@ -81,7 +140,7 @@ Die App ist schwarz gehalten. Rot erscheint nur, wenn es etwas bedeutet: der PC 
 
 ## Einrichten in 5 Schritten
 
-Die fertigen Dateien liegen unter [Releases](../../releases): `FernSperre.exe` für den PC und `FernSperre.apk` für das Handy.
+Die fertigen Dateien liegen unter [Downloads](#downloads). Wähle die Windows-EXE und die passende Android-APK für die gewünschte Version. Für die Alpha gibt es eine [eigene Anleitung](https://github.com/notnixxus/FernSperre/blob/v1.10.1-alpha/docs/alpha-1.10.1.md).
 
 ### 1. Am PC installieren
 
@@ -249,14 +308,14 @@ flowchart LR
 - **Systemdienst** (`pc/Service.cs`, `pc/Core.cs`): läuft als SYSTEM, hält die Geheimnisse, prüft jede Anfrage, sperrt den PC und fährt ihn herunter. Er startet das Hintergrundprogramm in der Sitzung des angemeldeten Benutzers.
 - **Hintergrundprogramm** (`pc/Agent.cs`): Schloss im Infobereich. Es führt nur aus, was der Dienst verlangt: Programme starten, Fenster auflisten, nach vorne holen, minimieren, schließen, Hinweise zeigen.
 - **Anmeldebaustein** (`cp/FernSperreCP.cpp`): ein Credential Provider (V2), den Windows im Sperrbildschirm lädt. Beim Entsperren bekommt er vom Dienst Benutzer, SID und Passwort, prüft Sitzung und Konto und übergibt die Anmeldung an Windows. Diagnose steht in der Ereignisanzeige (siehe unten).
-- **Verwaltung und Einrichtung** (`pc/Admin.cs`, `pc/Setup.cs`): eine einzige EXE, die sich selbst installiert. Die DLL des Anmeldebausteins und die passende Handy-App sind in der EXE eingebettet.
+- **Verwaltung und Einrichtung** (`pc/Admin.cs`, `pc/Setup.cs`): eine einzige EXE, die sich selbst installiert. Die DLL des Anmeldebausteins ist in der EXE eingebettet. Je nach Build kann die reguläre Handy-App ebenfalls enthalten sein.
 - **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore, `Updater.java` installiert Updates vom PC und `Wake.java` baut und sendet das Startsignal. Welche Netzwerkkarte geweckt werden muss, meldet der Dienst bei jeder Statusabfrage (MAC, Adresse, Netzmaske der LAN-Karten).
 
 ---
 
 ## App-Updates über den PC
 
-`FernSperre.exe` trägt immer die passende App in sich. Nach einem PC-Update meldet die App beim nächsten Öffnen „Neue App-Version … ist auf dem PC bereit“. Ein Tipp auf **Jetzt aktualisieren** genügt.
+Wenn `FernSperre.exe` eine neuere, passend signierte reguläre APK enthält, meldet die App beim nächsten Öffnen „Neue App-Version … ist auf dem PC bereit“. Ein Tipp auf **Jetzt aktualisieren** genügt. Die veröffentlichten Windows-EXEs v1.10.0 und v1.10.1-alpha werden ohne eingebettete APK ausgeliefert. Installiere die passende APK separat über [Downloads](#downloads).
 
 - Die App lädt das Update nur vom gekoppelten PC. Version, Größe und Prüfsumme kommen verschlüsselt, der Download-Link gilt einmal und 10 Minuten.
 - Vor der Installation prüft die App Prüfsumme, Paketname, Version und Signatur. Android installiert ohnehin nur Updates mit demselben Schlüssel.
@@ -311,7 +370,9 @@ Gradle lädt sich beim ersten Bauen selbst (Gradle-Wrapper).
 
 ### Android-App signieren
 
-Die App wird mit einem eigenen Schlüssel signiert. Er gehört **nicht** ins Repository.
+Die App wird mit einem eigenen Schlüssel signiert. Verwende für Updates den ursprünglichen Keystore, damit der Zertifikatfingerabdruck gleich bleibt. Der Schlüssel und `android/signing.properties` gehören außerhalb von Git.
+
+Für eine ganz neue, separat signierte Installation kannst du einen neuen Schlüssel erzeugen.
 
 ```powershell
 cd android
@@ -333,7 +394,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Apk
 
 Die Ergebnisse landen im Ordner `FernSperre` **neben** dem Quellcode-Ordner:
 
-- `FernSperre.exe`: PC-Programm mit eingebettetem Anmeldebaustein und eingebetteter App
+- `FernSperre.exe`: PC-Programm mit eingebettetem Anmeldebaustein und, falls beim Build vorhanden, eingebetteter regulärer App
 - `FernSperre.apk`: Android-App
 
 Reihenfolge im Skript: erst die DLL, dann das Programmsymbol, dann (mit `-Apk`) die App, zuletzt die EXE. Die EXE kommt zuletzt, weil sie die App für das Update auf dem Handy in sich trägt. Bei einer neuen App-Version in `android/app/build.gradle` `versionCode` erhöhen, sonst bietet der PC sie nicht als Update an.
