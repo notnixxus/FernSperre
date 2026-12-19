@@ -205,6 +205,8 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 - **Schutz vor Raten:** Nach 3 falschen Entsperr-Passwörtern gibt es 5 Minuten Pause. Nach 6 wird Entsperren per Handy abgeschaltet, bis es am PC wieder erlaubt wird.
 - **Schutz des Windows-Kontos:** Windows sperrt ein Konto nach 10 falschen Passwörtern. FernSperre lässt beim Hinterlegen darum nur 3 Versuche in 10 Minuten zu.
 - **Der Anmeldebaustein prüft selbst:** Er nimmt Aufträge nur vom echten FernSperre-Dienst (SYSTEM) an. Er greift nur ein, wenn seine Sitzung wirklich gesperrt ist und dem Konto gehört, für das das Passwort hinterlegt ist.
+- **Abgelehntes Passwort schaltet ab:** Lehnt Windows das hinterlegte Passwort beim Entsperren ab (etwa weil es geändert wurde), schaltet FernSperre das Entsperren per Handy sofort ab. So kann kein weiterer Versuch das Windows-Konto in die Kontosperre treiben. Die zweite Schreibweise eines Microsoft-Kontos (mit und ohne `MicrosoftAccount\`) probiert FernSperre nur so lange, bis eine einmal funktioniert hat.
+- **Nur der eigene Sperrbildschirm:** Jede Windows-Sitzung hat ihre eigene Leitung zum Anmeldebaustein. Der Dienst prüft, dass am anderen Ende das echte `LogonUI.exe` (SYSTEM) genau der gesperrten Sitzung sitzt, sonst sendet er nichts und warnt am PC.
 
 ### PC
 
@@ -270,7 +272,8 @@ flowchart LR
 | **Uhrzeit weicht ab** | Auf Handy und PC „Uhrzeit automatisch einstellen“ einschalten. |
 | **Windows-Passwort wird abgelehnt (Fehler 1326)**, obwohl es stimmt | Wer sich nur mit PIN anmeldet, dessen aktuelles Microsoft-Passwort kennt Windows oft nicht. Unter *Einstellungen → Konten → Anmeldeoptionen* „Für mehr Sicherheit nur Windows Hello-Anmeldung … zulassen“ ausschalten. Dann Windows-Taste + L, unter „Anmeldeoptionen“ das Schlüssel-Symbol wählen und einmal mit dem Microsoft-Passwort entsperren. Danach das Passwort in der Verwaltung neu hinterlegen. |
 | **Konto vorübergehend gesperrt (Fehler 1909)** | 10 Minuten warten, dann nochmal. |
-| **Windows hat das Passwort abgelehnt** beim Entsperren | Windows-Passwort geändert? In der Verwaltung neu hinterlegen. |
+| **Windows hat das Passwort abgelehnt … Entsperren per Handy ist jetzt abgeschaltet** | Windows-Passwort geändert? In der Verwaltung neu hinterlegen und den Schalter **Entsperren per Handy** wieder einschalten. Das Abschalten schützt dein Konto vor der Windows-Kontosperre. |
+| **Anmeldung abgeschickt, der PC meldet sich aber noch als gesperrt** | Ein paar Sekunden warten und den Status ansehen, manchmal braucht Windows länger. Bleibt er gesperrt: PC einmal neu starten und in der Ereignisanzeige nachsehen (unten). |
 | **Falsches Entsperr-Passwort / Pause / abgeschaltet** | Pause abwarten. Vergessen? In der Verwaltung neu festlegen und „Entsperren per Handy“ wieder erlauben. |
 | **Entsperren tut nichts** | PC einmal neu starten. Den „nur Windows Hello“-Schalter (siehe oben) ausschalten. In der Ereignisanzeige nachsehen (unten). |
 | **PC starten tut nichts** | Hängt der PC am LAN-Kabel? Ist das Handy im selben WLAN? Klappt „Computer starten“ in der Router-Oberfläche? Wenn nicht: BIOS-Einstellung und Netzwerkkarte prüfen (siehe [PC starten](#pc-starten)). Bei manchen PCs hilft es, den Windows-Schnellstart auszuschalten (*Systemsteuerung → Energieoptionen → Auswählen, was beim Drücken von Netzschaltern geschehen soll → Schnellstart aktivieren*). |

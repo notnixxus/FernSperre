@@ -25,7 +25,9 @@
 #include <wtsapi32.h>
 
 static const CLSID CLSID_FernSperre = {0x37b19a62, 0x3f27, 0x4670, {0x9a, 0xeb, 0x49, 0x96, 0x71, 0xd1, 0xe7, 0xe0}};
-static const wchar_t* PIPE_NAME = L"\\\\.\\pipe\\FernSperre.CP";
+// One pipe per session ("FernSperre.CP.<session>"): with several users signed in, every LogonUI has its
+// own and the service talks only to the one of the console session.
+static const wchar_t* PIPE_PREFIX = L"\\\\.\\pipe\\FernSperre.CP.";
 #ifdef FS_TEST
 static const wchar_t* PIPE_SDDL = L"D:P(A;;GA;;;SY)(A;;GA;;;OW)";
 #else
@@ -46,6 +48,14 @@ static HINSTANCE g_inst = nullptr;
 
 static void DllAddRef() { InterlockedIncrement(&g_refs); }
 static void DllRelease() { InterlockedDecrement(&g_refs); }
+
+// After CancelIo the I/O may still complete into its buffer: always wait for it before the buffer goes away.
+static void CancelAndWait(HANDLE h, OVERLAPPED* ov)
+{
+    DWORD x;
+    CancelIo(h);
+    GetOverlappedResult(h, ov, &x, TRUE);
+}
 
 // ---------------------------------------------------------------- diagnostics
 static void Diag(WORD type, DWORD id, const wchar_t* text, bool withCode = false, DWORD code = 0)
@@ -277,6 +287,7 @@ class Provider final : public ICredentialProvider, public ICredentialProviderSet
     UINT_PTR ctx = 0;
     CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus = CPUS_INVALID;
     HANDLE thread = nullptr, stopEv = nullptr, resultEv = nullptr;
+    DWORD threadId = 0;
     volatile LONG result = 0;
     // pending credentials (heap, wiped after use)
     wchar_t *dom = nullptr, *usr = nullptr, *pwd = nullptr;
@@ -303,15 +314,36 @@ public:
         DllRelease();
     }
 
+    // The pipe thread holds its own reference to this object (and to the DLL), so the object can never be
+    // freed under a running thread. Freeing it too early crashed LogonUI. UnAdvise asks the thread to stop.
     void StopThread()
     {
         if (thread)
         {
             SetEvent(stopEv);
-            WaitForSingleObject(thread, 5000);
+            if (GetCurrentThreadId() != threadId) WaitForSingleObject(thread, INFINITE); // every wait in it is bounded
             CloseHandle(thread);
             thread = nullptr;
         }
+    }
+
+    // called on LogonUI's thread (SetUsageScenario / Advise)
+    void StartThread()
+    {
+        if (thread)
+        {
+            if (WaitForSingleObject(thread, 0) != WAIT_OBJECT_0)
+            {
+                if (WaitForSingleObject(stopEv, 0) != WAIT_OBJECT_0) return; // running and serving: nothing to do
+                WaitForSingleObject(thread, INFINITE); // stopping after UnAdvise: let it finish, then start afresh
+            }
+            CloseHandle(thread);
+            thread = nullptr;
+        }
+        ResetEvent(stopEv);
+        AddRef(); // released by the thread when it ends
+        thread = CreateThread(nullptr, 0, PipeThreadStatic, this, 0, &threadId);
+        if (!thread) { threadId = 0; Release(); }
     }
 
     void ClearPending()
@@ -355,11 +387,7 @@ public:
         EnterCriticalSection(&cs);
         cpus = s;
         LeaveCriticalSection(&cs);
-        if (!thread)
-        {
-            ResetEvent(stopEv);
-            thread = CreateThread(nullptr, 0, PipeThreadStatic, this, 0, nullptr);
-        }
+        StartThread();
         return S_OK;
     }
     IFACEMETHODIMP SetSerialization(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION*) override { return E_NOTIMPL; }
@@ -370,7 +398,9 @@ public:
         events = e;
         if (events) events->AddRef();
         ctx = c;
+        bool scn = cpus != CPUS_INVALID;
         LeaveCriticalSection(&cs);
+        if (scn) StartThread(); // after an earlier UnAdvise
         return S_OK;
     }
     IFACEMETHODIMP UnAdvise() override
@@ -380,6 +410,7 @@ public:
         events = nullptr;
         ctx = 0;
         LeaveCriticalSection(&cs);
+        SetEvent(stopEv); // without events nothing can be submitted: close the pipe, the thread lets go of us
         return S_OK;
     }
     IFACEMETHODIMP GetFieldDescriptorCount(DWORD* n) override
@@ -445,12 +476,14 @@ public:
         return hr;
     }
 
-    // Builds the serialization once; credentials are wiped afterwards.
-    HRESULT Serialize(CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* out)
+    // Builds the serialization once; credentials are wiped afterwards. *attempted tells whether there was
+    // anything to submit at all (a second call after the first must not overwrite the real result).
+    HRESULT Serialize(CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* out, bool* attempted)
     {
         EnterCriticalSection(&cs);
         HRESULT hr = E_FAIL;
-        if (pending && dom && usr && pwd)
+        *attempted = pending && dom && usr && pwd;
+        if (*attempted)
         {
             // protect the password the way LogonUI's own provider does
             wchar_t* prot = nullptr;
@@ -484,6 +517,7 @@ public:
         }
         LeaveCriticalSection(&cs);
         ClearPending();
+        if (!*attempted) return E_UNEXPECTED;
         if (SUCCEEDED(hr)) Diag(EVENTLOG_INFORMATION_TYPE, 4, L"Sperrbildschirm hat die Anmeldung abgeholt und an Windows übergeben.");
         else Diag(EVENTLOG_WARNING_TYPE, 4, L"Anmeldung konnte nicht zusammengestellt werden.", true, (DWORD)hr);
         return hr;
@@ -495,7 +529,16 @@ public:
         SetEvent(resultEv);
     }
 
-    static DWORD WINAPI PipeThreadStatic(LPVOID p) { return ((Provider*)p)->PipeThread(); }
+    static DWORD WINAPI PipeThreadStatic(LPVOID p)
+    {
+        // keep the DLL loaded until this thread has really left its code
+        HMODULE self = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&PipeThreadStatic, &self);
+        DWORD r = ((Provider*)p)->PipeThread();
+        ((Provider*)p)->Release();
+        if (self) FreeLibraryAndExitThread(self, r);
+        return r;
+    }
 
     static bool ReadExact(HANDLE h, OVERLAPPED* ov, HANDLE stop, BYTE* buf, DWORD n)
     {
@@ -509,7 +552,7 @@ public:
                 if (GetLastError() != ERROR_IO_PENDING) return false;
                 HANDLE w[2] = {ov->hEvent, stop};
                 DWORD wr = WaitForMultipleObjects(2, w, FALSE, 5000);
-                if (wr != WAIT_OBJECT_0) { CancelIo(h); return false; }
+                if (wr != WAIT_OBJECT_0) { CancelAndWait(h, ov); return false; }
                 if (!GetOverlappedResult(h, ov, &r, FALSE)) return false;
             }
             if (r == 0) return false;
@@ -518,16 +561,28 @@ public:
         return true;
     }
 
-    static void WriteStatus(HANDLE h, OVERLAPPED* ov, DWORD st)
+    static void WriteStatus(HANDLE h, OVERLAPPED* ov, HANDLE stop, DWORD st)
     {
         DWORD written = 0;
         ResetEvent(ov->hEvent);
-        if (!WriteFile(h, &st, 4, &written, ov) && GetLastError() == ERROR_IO_PENDING)
+        if (!WriteFile(h, &st, 4, &written, ov))
         {
-            if (WaitForSingleObject(ov->hEvent, 3000) == WAIT_OBJECT_0) GetOverlappedResult(h, ov, &written, FALSE);
-            else CancelIo(h);
+            if (GetLastError() != ERROR_IO_PENDING) return;
+            HANDLE w[2] = {ov->hEvent, stop};
+            if (WaitForMultipleObjects(2, w, FALSE, 3000) == WAIT_OBJECT_0) GetOverlappedResult(h, ov, &written, FALSE);
+            else { CancelAndWait(h, ov); return; }
         }
-        FlushFileBuffers(h);
+        // DisconnectNamedPipe discards unread data, so wait until the service has read the answer and closed
+        // its end (the read then fails with ERROR_BROKEN_PIPE). Unlike FlushFileBuffers this wait is bounded.
+        BYTE dummy;
+        DWORD got = 0;
+        ResetEvent(ov->hEvent);
+        if (!ReadFile(h, &dummy, 1, &got, ov) && GetLastError() == ERROR_IO_PENDING)
+        {
+            HANDLE w[2] = {ov->hEvent, stop};
+            if (WaitForMultipleObjects(2, w, FALSE, 3000) != WAIT_OBJECT_0) CancelAndWait(h, ov);
+            else GetOverlappedResult(h, ov, &got, FALSE);
+        }
     }
 
     static bool ClientIsSystem(HANDLE pipe)
@@ -565,6 +620,23 @@ public:
             Diag(EVENTLOG_INFORMATION_TYPE, 1, unlockScn ? L"Anmeldebaustein im Sperrbildschirm bereit (Szenario Entsperren)."
                                                          : L"Anmeldebaustein im Sperrbildschirm bereit (Szenario Anmeldung).");
 
+        wchar_t pipeName[64];
+        {
+            DWORD sess = 0;
+            if (!ProcessIdToSessionId(GetCurrentProcessId(), &sess))
+            {
+                Diag(EVENTLOG_ERROR_TYPE, 2, L"Sitzung des Sperrbildschirms unbekannt.", true, GetLastError());
+                return 1;
+            }
+            wchar_t num[12];
+            int n = 0;
+            do { num[n++] = (wchar_t)(L'0' + sess % 10); sess /= 10; } while (sess && n < 11);
+            int o = 0;
+            for (const wchar_t* s = PIPE_PREFIX; *s; s++) pipeName[o++] = *s;
+            while (n) pipeName[o++] = num[--n];
+            pipeName[o] = 0;
+        }
+
         PSECURITY_DESCRIPTOR sd = nullptr;
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(PIPE_SDDL, SDDL_REVISION_1, &sd, nullptr))
         {
@@ -578,7 +650,7 @@ public:
         while (WaitForSingleObject(stopEv, 0) != WAIT_OBJECT_0)
         {
             // FIRST_PIPE_INSTANCE: if anybody else already owns the name we refuse to join it
-            HANDLE h = CreateNamedPipeW(PIPE_NAME, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            HANDLE h = CreateNamedPipeW(pipeName, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                                         1, 4096, 4096, 0, &sa);
             if (h == INVALID_HANDLE_VALUE)
@@ -607,7 +679,7 @@ public:
                         DWORD dummy;
                         connected = GetOverlappedResult(h, &ov, &dummy, FALSE) != FALSE;
                     }
-                    else CancelIo(h);
+                    else CancelAndWait(h, &ov);
                 }
             }
             if (connected && ClientIsSystem(h)) HandleClient(h, &ov);
@@ -675,7 +747,7 @@ public:
         if (refuse)
         {
             Diag(EVENTLOG_WARNING_TYPE, 3, L"Entsperr-Auftrag abgelehnt.", true, refuse);
-            WriteStatus(h, ov, refuse);
+            WriteStatus(h, ov, stopEv, refuse);
             return;
         }
 
@@ -685,11 +757,22 @@ public:
 
         HANDLE w[2] = {resultEv, stopEv};
         WaitForMultipleObjects(2, w, FALSE, RESULT_WAIT_MS);
+        bool leftOver = HasPending();
         ClearPending(); // never keep the password around longer than this one attempt
+        if (leftOver)
+        {
+            // LogonUI never picked it up: let it enumerate again so the (now empty) tile disappears
+            EnterCriticalSection(&cs);
+            ICredentialProviderEvents* e2 = events;
+            if (e2) e2->AddRef();
+            UINT_PTR c2 = ctx;
+            LeaveCriticalSection(&cs);
+            if (e2) { e2->CredentialsChanged(c2); e2->Release(); }
+        }
 
         DWORD st = (DWORD)result;
         Diag(st == 0 ? EVENTLOG_INFORMATION_TYPE : EVENTLOG_WARNING_TYPE, 5, L"Ergebnis der Anmeldung", true, st);
-        WriteStatus(h, ov, st);
+        WriteStatus(h, ov, stopEv, st);
     }
 };
 
@@ -723,14 +806,15 @@ IFACEMETHODIMP Credential::GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATIO
     if (text) *text = nullptr;
     if (icon) *icon = CPSI_NONE;
     ZeroMemory(cs, sizeof(*cs));
-    HRESULT hr = prov->Serialize(cs);
+    bool attempted = false;
+    HRESULT hr = prov->Serialize(cs, &attempted);
     if (SUCCEEDED(hr))
     {
         *r = CPGSR_RETURN_CREDENTIAL_FINISHED;
         return S_OK;
     }
     *r = CPGSR_NO_CREDENTIAL_NOT_FINISHED;
-    prov->OnResult((NTSTATUS)STATUS_FS_SERIALIZE);
+    if (attempted) prov->OnResult((NTSTATUS)STATUS_FS_SERIALIZE); // a stray second call must not hide the real result
     return hr;
 }
 
