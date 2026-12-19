@@ -18,8 +18,14 @@ import javax.crypto.spec.SecretKeySpec;
  * fingerprint/face/PIN confirmation.
  */
 final class KeyVault implements Proto.Keys {
-    private static final String ENC = "fernsperre.enc";
-    private static final String MAC = "fernsperre.mac";
+    private final String encAlias;
+    private final String macAlias;
+
+    KeyVault(ProfileIndex index) {
+        if (index.active().isEmpty()) throw new IllegalStateException("Kein PC ausgewählt.");
+        encAlias = "fernsperre.enc" + index.suffix();
+        macAlias = "fernsperre.mac" + index.suffix();
+    }
     private static final int AUTH_SECONDS = 120;
 
     private static KeyStore ks() throws Exception {
@@ -28,17 +34,8 @@ final class KeyVault implements Proto.Keys {
         return k;
     }
 
-    static boolean present() {
-        try {
-            KeyStore k = ks();
-            return k.containsAlias(ENC) && k.containsAlias(MAC);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     /** Imports the keys and wipes the given arrays. */
-    static boolean store(byte[] enc, byte[] mac) throws Exception {
+    boolean store(byte[] enc, byte[] mac) throws Exception {
         try {
             KeyStore k = ks();
             try {
@@ -46,8 +43,13 @@ final class KeyVault implements Proto.Keys {
                 return true; // StrongBox
             } catch (Exception strongBoxMissing) {
                 delete();
-                put(k, false, enc, mac);
-                return false;
+                try {
+                    put(k, false, enc, mac);
+                    return false;
+                } catch (Exception failure) {
+                    delete();
+                    throw failure;
+                }
             }
         } finally {
             Arrays.fill(enc, (byte) 0);
@@ -55,7 +57,7 @@ final class KeyVault implements Proto.Keys {
         }
     }
 
-    private static void put(KeyStore k, boolean strongBox, byte[] enc, byte[] mac) throws Exception {
+    private void put(KeyStore k, boolean strongBox, byte[] enc, byte[] mac) throws Exception {
         int auth = KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL;
         KeyProtection.Builder pe = new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
@@ -72,17 +74,14 @@ final class KeyVault implements Proto.Keys {
             pe.setIsStrongBoxBacked(true);
             pm.setIsStrongBoxBacked(true);
         }
-        k.setEntry(ENC, new KeyStore.SecretKeyEntry(new SecretKeySpec(enc, "AES")), pe.build());
-        k.setEntry(MAC, new KeyStore.SecretKeyEntry(new SecretKeySpec(mac, "HmacSHA256")), pm.build());
+        k.setEntry(encAlias, new KeyStore.SecretKeyEntry(new SecretKeySpec(enc, "AES")), pe.build());
+        k.setEntry(macAlias, new KeyStore.SecretKeyEntry(new SecretKeySpec(mac, "HmacSHA256")), pm.build());
     }
 
-    static void delete() {
-        try {
-            KeyStore k = ks();
-            if (k.containsAlias(ENC)) k.deleteEntry(ENC);
-            if (k.containsAlias(MAC)) k.deleteEntry(MAC);
-        } catch (Exception ignored) {
-        }
+    void delete() throws Exception {
+        KeyStore k = ks();
+        if (k.containsAlias(encAlias)) k.deleteEntry(encAlias);
+        if (k.containsAlias(macAlias)) k.deleteEntry(macAlias);
     }
 
     private static SecretKey key(String alias) throws Exception {
@@ -94,7 +93,7 @@ final class KeyVault implements Proto.Keys {
     @Override
     public byte[][] encrypt(byte[] plain) throws Exception {
         Cipher c = Cipher.getInstance("AES/CBC/PKCS7Padding");
-        c.init(Cipher.ENCRYPT_MODE, key(ENC));
+        c.init(Cipher.ENCRYPT_MODE, key(encAlias));
         byte[] ct = c.doFinal(plain);
         return new byte[][]{c.getIV(), ct};
     }
@@ -102,14 +101,14 @@ final class KeyVault implements Proto.Keys {
     @Override
     public byte[] decrypt(byte[] iv, byte[] ct) throws Exception {
         Cipher c = Cipher.getInstance("AES/CBC/PKCS7Padding");
-        c.init(Cipher.DECRYPT_MODE, key(ENC), new IvParameterSpec(iv));
+        c.init(Cipher.DECRYPT_MODE, key(encAlias), new IvParameterSpec(iv));
         return c.doFinal(ct);
     }
 
     @Override
     public byte[] mac(byte[] data) throws Exception {
         Mac m = Mac.getInstance("HmacSHA256");
-        m.init(key(MAC));
+        m.init(key(macAlias));
         return m.doFinal(data);
     }
 }

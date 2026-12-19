@@ -2,6 +2,8 @@
 # Signierschlüssel der Android-App und seine Passwörter
 *.jks
 *.keystore
+*.p12
+*.pfx
 android/signing.properties
 
 # --- Build-Ausgaben ----------------------------------------------------------

@@ -279,6 +279,7 @@ namespace FernSperre
     class AgentApp : ApplicationContext
     {
         readonly NotifyIcon icon;
+        readonly LocalSession session = new LocalSession();
         readonly SynchronizationContext ui;
         volatile bool quit;
 
@@ -326,12 +327,15 @@ namespace FernSperre
                                 ui.Post(_ => icon.ShowBalloonTip(6000, "FernSperre", text, ToolTipIcon.Info), null);
                                 res = Json.Ok();
                             }
+                            else if (req.Str("op") == "tools" || req.Str("op") == "share")
+                                res = session.Dispatch(ui, p, req);
                             else res = AgentOps.Handle(req);
                             Msg.Write(p, Json.Write(res));
                         }
                     }
                 }
                 catch { }
+                ui.Post(_ => session.Stop(), null);
                 SetText("FernSperre – Dienst nicht erreichbar");
                 if (!File.Exists(K.InstallExe) || ++failures > 200) { Exit(); return; } // uninstalled
                 Thread.Sleep(3000);

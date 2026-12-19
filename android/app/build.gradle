@@ -11,15 +11,15 @@ android {
         applicationId 'de.notnixxus.fernsperre'
         minSdk 30
         targetSdk 37
-        versionCode 12
-        versionName '1.10'
+        versionCode 13
+        versionName '1.10.1'
     }
     signingConfigs {
         release {
             storeFile rootProject.file(signing.getProperty('storeFile', 'fernsperre-release.jks'))
-            storePassword signing.getProperty('storePassword')
+            storePassword System.getenv('FERNSPERRE_STORE_PASSWORD') ?: signing.getProperty('storePassword')
             keyAlias signing.getProperty('keyAlias')
-            keyPassword signing.getProperty('keyPassword')
+            keyPassword System.getenv('FERNSPERRE_KEY_PASSWORD') ?: signing.getProperty('keyPassword')
         }
     }
     buildTypes {
@@ -27,6 +27,12 @@ android {
             minifyEnabled false
             debuggable false
             signingConfig signingConfigs.release
+        }
+        alpha {
+            initWith release
+            applicationIdSuffix '.alpha'
+            versionNameSuffix '-alpha'
+            signingConfig signingConfigs.debug
         }
     }
     compileOptions {

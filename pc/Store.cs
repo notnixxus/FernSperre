@@ -16,6 +16,11 @@ namespace FernSperre
         public string Mac { get; set; }
         public string Created { get; set; }
         public string LastSeen { get; set; }
+        public string[] Rights { get; set; } // null = a pre-policy pairing
+        public long GuestUntil { get; set; }
+        public int IdleMinutes { get; set; }
+        public long LastAction { get; set; }
+        internal long ActiveAt; // short-lived indicator, never restored on restart
     }
 
     public class Cred
@@ -31,6 +36,7 @@ namespace FernSperre
     {
         public string PcId { get; set; }
         public bool RemoteEnabled { get; set; }
+        internal string AccessVersion = Guid.NewGuid().ToString("N");
         public bool UnlockEnabled { get; set; }
         public bool LiveOff { get; set; } // live picture of windows forbidden (Verwaltung)
         public Cred Cred { get; set; }
