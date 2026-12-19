@@ -45,7 +45,7 @@ namespace FernSperre
         Func<object[], Dictionary<string, object>> call; // the service (or a preview)
         readonly LockGlyph glyph;
         readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty;
-        readonly Toggle chkRemote, chkUnlock, chkLive;
+        readonly Toggle chkRemote, chkUnlock, chkControl;
         readonly FButton btnRevoke, btnCred, btnCredDel, btnPin;
         readonly ListView devs;
         readonly TextBox log;
@@ -129,12 +129,24 @@ namespace FernSperre
             y += 34;
             Ui.Rule(this, M, y, CW);
 
-            // ---------- live picture of windows
+            // ---------- remote control of the whole PC
             y += 18;
-            Ui.Label(this, "Live-Ansicht von Fenstern", M, y + 4, 400, 22, Ui.FB);
-            chkLive = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
-            chkLive.CheckedChanged += (s, e) => { if (!loading) Do(() => Call("cmd", "set", "live", chkLive.Checked)); };
-            Ui.Label(this, "Das Handy kann sich ein offenes Fenster als Bild ansehen. Du bekommst dabei hier am PC einen Hinweis.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
+            Ui.Label(this, "Fernsteuerung (Bildschirm sehen und bedienen)", M, y + 4, 420, 22, Ui.FB);
+            chkControl = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
+            chkControl.CheckedChanged += (s, e) =>
+            {
+                if (loading) return;
+                if (chkControl.Checked && !Ui.Ask(this, "Fernsteuerung erlauben?",
+                        "Ein gekoppeltes Handy kann dann den ganzen Bildschirm sehen und Maus und Tastatur bedienen – so, als säße jemand an diesem PC.\n\n" +
+                        "Vor jeder Sitzung fragt die App Fingerabdruck oder PIN und dein Entsperr-Passwort ab. Solange gesteuert wird, steht oben am Bildschirm eine Leiste mit „Beenden“.",
+                        "Erlauben"))
+                {
+                    loading = true; chkControl.Checked = false; loading = false;
+                    return;
+                }
+                Do(() => Call("cmd", "set", "control", chkControl.Checked));
+            };
+            Ui.Label(this, "Braucht das Entsperr-Passwort. Während einer Sitzung siehst du oben am Bildschirm, welches Handy steuert.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
             y += 64;
             Ui.Rule(this, M, y, CW);
 
@@ -215,7 +227,7 @@ namespace FernSperre
                 bool remote = s.Bool("remote") == true, agent = s.Bool("agent") == true;
                 chkRemote.Checked = remote;
                 chkUnlock.Checked = s.Bool("unlock") == true;
-                chkLive.Checked = s.Bool("live") != false;
+                chkControl.Checked = s.Bool("control") == true;
                 loading = false;
 
                 glyph.Color = remote ? Ui.Text : Ui.Mute;
@@ -393,14 +405,14 @@ namespace FernSperre
         void SetPin()
         {
             int y;
-            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren per Handy. Die App fragt es vor jedem Entsperren ab, geprüft wird es hier am PC.", out y);
+            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren und Fernsteuern per Handy. Die App fragt es jedes Mal ab, geprüft wird es hier am PC.", out y);
             Ui.Label(f, "Neues Entsperr-Passwort, mindestens 6 Zeichen, nicht dein Windows-Passwort", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p1 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 14;
             Ui.Label(f, "Wiederholen", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p2 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 16;
-            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 wird Entsperren per Handy abgeschaltet. " +
+            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 werden Entsperren und Fernsteuern per Handy abgeschaltet. " +
                                   "Gespeichert wird nur ein Prüfwert (PBKDF2), nicht das Passwort selbst.", 32, y, 456, Ui.FS, Ui.Dim);
             y += note.Height + 22;
             var ok = Ui.Button(f, "Festlegen", 520 - 32 - 130, y, 130, Kind.Primary, null);

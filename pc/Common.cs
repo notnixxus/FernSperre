@@ -15,6 +15,7 @@ namespace FernSperre
         public const string AgentPipe = "FernSperre.Agent";
         public const string AdminPipe = "FernSperre.Admin";
         public const string CpPipe = "FernSperre.CP";
+        public const string RemotePipe = "FernSperre.Remote"; // + "." + 16 random hex digits per session
         public const string CpClsid = "{37B19A62-3F27-4670-9AEB-499671D1E7E0}";
         public const string FirewallRule = "FernSperre";
 
