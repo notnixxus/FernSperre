@@ -162,6 +162,14 @@ namespace FernSperre
 
         public bool AgentAvailable { get { return CurrentAgent() != null; } }
 
+        bool CanDispatch(AgentConn agent, Dictionary<string, object> req)
+        {
+            if (stopping || agent != CurrentAgent()) return false;
+            if (req.Str("op") == "notify") return true;
+            var locked = Locked();
+            lock (Store.L) return Access.AuthorizeAgent(req, locked);
+        }
+
         public Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeoutMs)
         {
             var a = CurrentAgent();
@@ -170,10 +178,20 @@ namespace FernSperre
             {
                 try
                 {
+                    if (!CanDispatch(a, req)) return Json.Err("Freigabe beendet.");
                     Msg.Write(a.Pipe, Json.Write(req));
                     var r = Msg.Read(a.Pipe, timeoutMs);
                     if (r == null) throw new IOException("keine Antwort");
-                    return Json.Read(r);
+                    var result = Json.Read(r);
+                    if (req.Str("op") != "tools" && req.Str("op") != "share") return result;
+                    // Consent can take time. Revalidate the original service payload, never the agent's reply.
+                    if (result.Bool("checkAccess") != true)
+                        return result.Bool("ok") == false ? result : Json.Err("Freigabe fehlt.");
+                    bool allowed = CanDispatch(a, req);
+                    Msg.Write(a.Pipe, Json.Write(allowed ? Json.Ok() : Json.Err("Freigabe beendet.")));
+                    r = Msg.Read(a.Pipe, timeoutMs);
+                    if (r == null) throw new IOException("keine Antwort");
+                    return allowed && CanDispatch(a, req) ? Json.Read(r) : Json.Err("Freigabe beendet.");
                 }
                 catch (Exception ex)
                 {
@@ -442,11 +460,25 @@ namespace FernSperre
                             "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "live", !s.LiveOff,
                             "cred", s.Cred == null ? null : (s.Cred.Domain + "\\" + s.Cred.User),
                             "pin", s.PinHash != null, "pinFails", s.PinFails,
-                            "devices", s.Devices.Select(d => Json.Obj("id", d.Id, "name", d.Name, "created", d.Created, "seen", d.LastSeen)).ToList(),
+                            "devices", s.Devices.Select(Access.Describe).ToList(),
                             "addresses", addresses, "port", K.Port, "agent", agent,
                             "pairing", pairing);
                 case "pair-start":
-                    return Json.Ok("code", core.StartPairing());
+                    return Json.Ok("code", core.StartPairing(r.Bool("guest") == true));
+                case "access":
+                    lock (Store.L) return Access.Configure(r, who);
+                case "pause-all":
+                {
+                    lock (Store.L)
+                    {
+                        s.RemoteEnabled = false;
+                        Access.Invalidate();
+                        Log.W("Alle Fernzugriffe pausiert (" + who + ")");
+                    }
+                    string error = core.StopPending();
+                    lock (Store.L) Store.Save();
+                    return error == null ? Json.Ok() : Json.Err("Pausiert. Timer konnte nicht gestoppt werden. " + error);
+                }
                 case "pair-status":
                     return Json.Ok("pairing", core.PairingStatus());
                 case "pair-cancel":
@@ -460,6 +492,7 @@ namespace FernSperre
                         var d = s.Devices.FirstOrDefault(x => x.Id == id);
                         if (d == null) return Json.Err("Gerät nicht gefunden.");
                         s.Devices.Remove(d);
+                        Access.Invalidate();
                         Store.Save();
                         Log.W("Gerät entfernt: " + d.Name + " (von " + who + ")");
                     }
@@ -470,6 +503,7 @@ namespace FernSperre
                     {
                         var rem = r.Bool("remote");
                         var unl = r.Bool("unlock");
+                        if (rem != null || unl != null || r.Bool("live") != null) Access.Invalidate();
                         if (rem != null) { s.RemoteEnabled = rem.Value; Log.W("Fernzugriff " + (rem.Value ? "aktiviert" : "pausiert") + " (" + who + ")"); }
                         if (unl != null) { s.UnlockEnabled = unl.Value; Log.W("Entsperren per Handy " + (unl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
                         var live = r.Bool("live");

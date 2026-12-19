@@ -42,8 +42,8 @@ final class Updater {
         catch (PackageManager.NameNotFoundException e) { return "?"; }
     }
 
-    static void run(Context ctx, List<String> hosts, String dev, IntConsumer progress) throws Exception {
-        String data = Proto.call(hosts, dev, new KeyVault(), "{\"cmd\":\"update-info\",\"download\":true}", null);
+    static void run(Context ctx, List<String> hosts, String dev, Proto.Keys keys, IntConsumer progress) throws Exception {
+        String data = Proto.call(hosts, dev, keys, "{\"cmd\":\"update-info\",\"download\":true}", null);
         JSONObject info = new JSONObject(data);
         if (!info.optBoolean("ok", false)) throw new IllegalStateException(info.optString("err", "Der PC bietet kein Update an."));
         long code = info.optLong("code", 0), size = info.optLong("size", 0);

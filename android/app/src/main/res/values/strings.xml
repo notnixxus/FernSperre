@@ -1,0 +1,4 @@
+<resources>
+    <string name="lock_pc">PC sperren</string>
+    <string name="open_app">FernSperre</string>
+</resources>
