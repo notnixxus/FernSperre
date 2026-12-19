@@ -39,7 +39,7 @@ public class TestClient {
 
     public static void main(String[] a) throws Exception {
         String code = a[0];
-        List<String> hosts = Arrays.asList("10.255.255.1", "127.0.0.1:47812"); // first one unreachable -> failover
+        List<String> hosts = Arrays.asList("127.0.0.1:0", "127.0.0.1:47812"); // closed local port -> failover
 
         // wrong code first? No: a wrong code closes the window. Test that last.
         Proto.Paired p = Proto.pair(hosts, code, "Test-Handy \"Pixel\"");
@@ -94,13 +94,14 @@ public class TestClient {
         check(wins.contains("\"windows\""), "Fensterliste: " + (wins.split("\"title\"").length - 1) + " Fenster");
         String lock = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"lock\"}", null);
         check(lock.contains("Test: würde sperren"), "Sperren (Testmodus)");
-        // own unlock password (test server started with PIN "Geheim-42"; the PC itself is unlocked)
+        // The test host simulates unlock when Windows does not report an unlocked desktop.
         String unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\"}", null);
         check(unl.contains("Bitte das Entsperr-Passwort"), "Entsperren ohne Passwort abgelehnt: " + unl);
         unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\",\"pw\":\"falsch1\"}", null);
         check(unl.contains("Falsches Entsperr-Passwort (noch 2"), "falsches Passwort abgelehnt: " + unl);
         unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\",\"pw\":\"Geheim-42\"}", null);
-        check(unl.contains("\"ok\":true") && unl.contains("schon entsperrt"), "richtiges Passwort angenommen: " + unl);
+        String expected = st.contains("\"locked\":false") ? "schon entsperrt" : "Entsperrt.";
+        check(unl.contains("\"ok\":true") && unl.contains(expected), "valid test password accepted");
         for (int i = 1; i <= 3; i++) unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\",\"pw\":\"falsch" + i + "\"}", null);
         check(unl.contains("5 Minuten gesperrt"), "3 Fehlversuche -> Pause (Zähler nach Erfolg zurückgesetzt): " + unl);
         unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\",\"pw\":\"Geheim-42\"}", null);
@@ -116,7 +117,7 @@ public class TestClient {
         pw = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"power\",\"action\":\"shutdown\"}", null);
         check(pw.contains("\"ok\":true") && pw.contains("\"power\":\"shutdown\"") && pw.contains("\"powerIn\":30"), "Herunterfahren geplant: " + pw);
         st = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"status\"}", null);
-        // every call first tries the unreachable fallback address (~2.5 s), so a few seconds have passed
+        // Allow for time spent connecting to the fallback address.
         check(st.contains("\"power\":\"shutdown\"") && st.matches("(?s).*\"powerIn\":(1[0-9]|2[0-9]|30)[,}].*"), "Status zeigt Countdown: " + st.replaceAll("(?s).*(\"power\":\"[a-z]+\",\"powerIn\":\\d+).*", "$1"));
         pw = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"power\",\"action\":\"restart\"}", null);
         check(pw.contains("schon das Herunterfahren geplant"), "zweiter Auftrag während Countdown abgelehnt: " + pw);
@@ -129,26 +130,8 @@ public class TestClient {
         pw = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"power\",\"action\":\"cancel\"}", null);
         check(pw.contains("\"ok\":true"), "Neustart abgebrochen");
 
-        // --- app update from the PC
-        String ui = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"update-info\"}", null);
-        check(ui.contains("\"code\":") && ui.contains("\"sha256\":") && !ui.contains("\"token\""), "Update-Angaben ohne Download-Link: " + ui);
-        String ud = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"update-info\",\"download\":true}", null);
-        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\"token\":\"([0-9a-f]{32})\"").matcher(ud);
-        java.util.regex.Matcher ms = java.util.regex.Pattern.compile("\"sha256\":\"([0-9a-f]{64})\"").matcher(ud);
-        java.util.regex.Matcher mz = java.util.regex.Pattern.compile("\"size\":(\\d+)").matcher(ud);
-        check(mt.find() && ms.find() && mz.find(), "Einmal-Link erhalten");
-        long usize = Long.parseLong(mz.group(1));
-        java.io.ByteArrayOutputStream apkOut = new java.io.ByteArrayOutputStream();
-        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-        Proto.download(hosts, "/update/" + mt.group(1), usize, apkOut, md, null);
-        StringBuilder hx = new StringBuilder(); for (byte b : md.digest()) hx.append(String.format("%02x", b & 0xff));
-        byte[] apkBytes = apkOut.toByteArray();
-        check(hx.toString().equals(ms.group(1)) && apkBytes.length == usize && apkBytes[0] == 'P' && apkBytes[1] == 'K',
-              "App-Update geladen, Prüfsumme stimmt (" + usize + " Bytes)");
-        try { Proto.download(hosts, "/update/0123456789abcdef0123456789abcdef", usize, new java.io.ByteArrayOutputStream(),
-                             java.security.MessageDigest.getInstance("SHA-256"), null); check(false, "falscher Update-Link angenommen"); }
-        catch (Proto.ProtoException e) { check(e.getMessage().contains("abgelehnt"), "falscher Update-Link abgewiesen: " + e.getMessage()); }
-
+        boolean noApk = a.length > 1 && "--no-apk".equals(a[1]);
+        checkUpdate(hosts, p, k, noApk);
         // --- attacks
         byte[] wrong = new byte[32];
         try { Proto.call(hosts, p.deviceId, keys(p.encKey, wrong), "{\"cmd\":\"status\"}", null); check(false, "falscher MAC-Schlüssel"); }
@@ -172,5 +155,40 @@ public class TestClient {
 
         System.out.println(fails == 0 ? "\nALLES OK" : "\n" + fails + " FEHLER");
         System.exit(fails);
+    }
+
+    static void checkUpdate(List<String> hosts, Proto.Paired p, Proto.Keys k, boolean noApk) throws Exception {
+        String ui = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"update-info\"}", null);
+        if (noApk) {
+            check(ui.contains("\"ok\":true") && ui.contains("\"code\":0") && !ui.contains("\"token\""),
+                  "PC-only build reports no update");
+            return;
+        }
+        check(ui.contains("\"code\":") && ui.contains("\"sha256\":") && !ui.contains("\"token\""), "Update-Angaben ohne Download-Link: " + ui);
+        String ud = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"update-info\",\"download\":true}", null);
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\"token\":\"([0-9a-f]{32})\"").matcher(ud);
+        java.util.regex.Matcher ms = java.util.regex.Pattern.compile("\"sha256\":\"([0-9a-f]{64})\"").matcher(ud);
+        java.util.regex.Matcher mz = java.util.regex.Pattern.compile("\"size\":(\\d+)").matcher(ud);
+        boolean complete = mt.find() && ms.find() && mz.find();
+        check(complete, "received download metadata");
+        if (!complete) return;
+        long usize = Long.parseLong(mz.group(1));
+        java.io.ByteArrayOutputStream apkOut = new java.io.ByteArrayOutputStream();
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        Proto.download(hosts, "/update/" + mt.group(1), usize, apkOut, md, null);
+        StringBuilder hx = new StringBuilder(); for (byte b : md.digest()) hx.append(String.format("%02x", b & 0xff));
+        byte[] apkBytes = apkOut.toByteArray();
+        check(hx.toString().equals(ms.group(1)) && apkBytes.length == usize && usize >= 2 && apkBytes[0] == 'P' && apkBytes[1] == 'K',
+              "App-Update geladen, Prüfsumme stimmt (" + usize + " Bytes)");
+        try {
+            Proto.download(hosts, "/update/" + mt.group(1), usize, new java.io.ByteArrayOutputStream(),
+                    java.security.MessageDigest.getInstance("SHA-256"), null);
+            check(false, "update link was accepted twice");
+        } catch (Proto.ProtoException e) {
+            check(e.getMessage().contains("(404)"), "consumed update link rejected");
+        }
+        try { Proto.download(hosts, "/update/0123456789abcdef0123456789abcdef", usize, new java.io.ByteArrayOutputStream(),
+                             java.security.MessageDigest.getInstance("SHA-256"), null); check(false, "falscher Update-Link angenommen"); }
+        catch (Proto.ProtoException e) { check(e.getMessage().contains("abgelehnt"), "falscher Update-Link abgewiesen: " + e.getMessage()); }
     }
 }
