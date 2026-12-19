@@ -43,7 +43,14 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private WebView web;
-    private SharedPreferences prefs;
+    private volatile SharedPreferences prefs;
+    private Profiles profiles;
+    private boolean ready, resumed;
+    private String pairLink;
+    private ProfileIndex lockTarget;
+    private android.app.AlertDialog lockDialog;
+    private static final int REQ_NOTICE = 48;
+    private Runnable pendingNotice;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private volatile boolean authed = false;
     private boolean prompting = false;
@@ -65,7 +72,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         // no screenshots, no preview in the app switcher
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        prefs = getSharedPreferences("fernsperre", MODE_PRIVATE);
+        profiles = new Profiles(this);
+        prefs = profiles.active();
         current = new WeakReference<>(this);
 
         FrameLayout root = new FrameLayout(this);
@@ -90,6 +98,12 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView v, String url) {
+                ready = true;
+                dispatchLaunch();
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return true; // the app never navigates anywhere
             }
@@ -98,12 +112,67 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         web.loadUrl("file:///android_asset/index.html");
+        if (b == null) acceptLaunch(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        acceptLaunch(intent);
+    }
+
+    private void acceptLaunch(Intent intent) {
+        String action = intent.getAction();
+        if (PhoneActions.LOCK.equals(action) && paired()) {
+            lockTarget = profiles.index;
+            authed = false;
+            js("FS.onLock()");
+            if (resumed) prompt();
+        } else if (Intent.ACTION_VIEW.equals(action)) {
+            Uri u = intent.getData();
+            if (u != null && "fernsperre".equals(u.getScheme()) && "pair".equals(u.getAuthority())
+                    && "".equals(u.getPath()) && u.toString().length() <= 2048) {
+                pairLink = u.toString();
+                dispatchLaunch();
+            }
+        } else if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            Intent safe = PhoneActions.incoming(this, intent);
+            if (safe != null) ShareBridge.receive(safe);
+        }
+    }
+
+    private void dispatchLaunch() {
+        if (!ready || !resumed || (paired() && !authed)) return;
+        if (pairLink != null) {
+            js("FS.onScan(" + JSONObject.quote(pairLink) + ")");
+            pairLink = null;
+        }
+        ProfileIndex target = lockTarget;
+        lockTarget = null;
+        if (target == null || target != profiles.index || !authed || !paired()) return;
+        if (lockDialog != null) lockDialog.dismiss();
+        lockDialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("PC sperren?")
+                .setMessage("Möchtest du „" + Profiles.label(prefs) + "“ jetzt sperren?")
+                .setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Sperren", (dialog, button) -> {
+                    if (target == profiles.index && authed && resumed)
+                        js("FS.onShortcut('lock')");
+                }).show();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (paired() && !authed && !prompting && !askingPerm) prompt();
+        dispatchLaunch();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
     }
 
     private boolean backHooked;
@@ -130,6 +199,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (lockDialog != null) lockDialog.dismiss();
         if (!prompting && !askingPerm) {
             authed = false;
             js("FS.onLock()");
@@ -145,15 +215,32 @@ public class MainActivity extends Activity {
     }
 
     private boolean paired() {
-        return prefs.getString("dev", null) != null && KeyVault.present();
+        // A missing or invalidated key must not hide other profiles or prevent removal.
+        return prefs.contains("dev");
     }
 
-    private void js(String code) {
+    String deviceId() { return prefs.getString("dev", ""); }
+    KeyVault vault() { return new KeyVault(profiles.index); }
+
+    private void selectionChanged() {
+        authed = false;
+        prefs = profiles.active();
+        ShareBridge.clear();
+        runOnUiThread(() -> {
+            lockTarget = null;
+            if (lockDialog != null) lockDialog.dismiss();
+            PhoneActions.cancelWear(this);
+            if (paired() && resumed) prompt();
+        });
+    }
+
+    void js(String code) {
         if (web != null) web.post(() -> web.evaluateJavascript(code, null));
     }
 
     private void prompt() {
-        if (prompting) return;
+        if (prompting || !resumed) return;
+        ProfileIndex authenticating = profiles.index;
         prompting = true;
         BiometricPrompt bp = new BiometricPrompt.Builder(this)
                 .setTitle("FernSperre")
@@ -165,13 +252,16 @@ public class MainActivity extends Activity {
             @Override
             public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
                 prompting = false;
+                if (authenticating != profiles.index || isDestroyed()) return;
                 authed = true;
                 js("FS.onAuth(true)");
+                dispatchLaunch();
             }
 
             @Override
             public void onAuthenticationError(int code, CharSequence msg) {
                 prompting = false;
+                lockTarget = null;
                 authed = false;
                 js("FS.onAuth(false)");
             }
@@ -179,7 +269,7 @@ public class MainActivity extends Activity {
     }
 
     /// Android 17+: ask for "local network" access before talking to the PC. Runs on the worker thread.
-    private void ensureLocalNetwork() throws InterruptedException {
+    void ensureLocalNetwork() throws InterruptedException {
         if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NET) == PackageManager.PERMISSION_GRANTED) return;
         CountDownLatch l = new CountDownLatch(1);
         permLatch = l;
@@ -199,13 +289,24 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_NOTICE) {
+            Runnable notice = pendingNotice;
+            pendingNotice = null;
+            if (notice != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) notice.run();
+            return;
+        }
         if (code != REQ_LOCAL_NET) return;
         permGranted = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
         CountDownLatch l = permLatch;
         if (l != null) l.countDown();
     }
 
-    private List<String> hosts() {
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (!ShareBridge.result(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    List<String> hosts() {
         List<String> l = new ArrayList<>();
         for (String h : prefs.getString("hosts", "").split("\n")) if (!h.trim().isEmpty()) l.add(h.trim());
         return l;
@@ -262,11 +363,56 @@ public class MainActivity extends Activity {
 
     private String handle(String method, String arg) throws Exception {
         JSONObject r = new JSONObject();
+        if (method.startsWith("share.") || method.startsWith("profile.") || method.equals("hosts")
+                || method.equals("unpair") || method.equals("wear") || method.equals("notice")
+                || (method.equals("pair") && paired())) {
+            if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
+            if (!authed) return r.put("ok", false).put("needAuth", true).toString();
+        }
+        if (method.startsWith("share.")) return ShareBridge.handle(this, method, arg);
         switch (method) {
+            case "notice":
+            case "wear": {
+                boolean wear = "wear".equals(method);
+                JSONObject a = new JSONObject(arg);
+                if (wear && !a.optBoolean("enabled")) {
+                    PhoneActions.cancelWear(this);
+                    return r.put("ok", true).toString();
+                }
+                ProfileIndex selected = profiles.index;
+                Runnable show = () -> {
+                    if (authed && selected == profiles.index) PhoneActions.notify(this, wear, a);
+                };
+                boolean permission = Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED;
+                runOnUiThread(() -> {
+                    if (!permission) show.run();
+                    else if (pendingNotice == null && resumed) {
+                        pendingNotice = show;
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTICE);
+                    }
+                });
+                return r.put("ok", true).put("pending", permission).toString();
+            }
+            case "profile.switch": {
+                profiles.select(new JSONObject(arg).getString("id"));
+                selectionChanged();
+                return r.put("ok", true).put("profile", profiles.index.active()).toString();
+            }
+            case "profile.edit": {
+                profiles.edit(new JSONObject(arg));
+                return r.put("ok", true).toString();
+            }
             case "state": {
                 KeyguardManager km = getSystemService(KeyguardManager.class);
                 r.put("ok", true);
                 r.put("paired", paired());
+                r.put("profile", profiles.index.active());
+                r.put("profiles", profiles.list());
+                r.put("scanner", false);
+                r.put("wear", PhoneActions.hasWear(this));
+                r.put("accent", Build.VERSION.SDK_INT >= 31 ?
+                        String.format(java.util.Locale.ROOT, "#%06X", getColor(android.R.color.system_accent1_200) & 0xFFFFFF) : "");
                 r.put("authed", authed);
                 r.put("secure", km != null && km.isDeviceSecure());
                 r.put("hosts", new JSONArray(hosts()));
@@ -296,15 +442,9 @@ public class MainActivity extends Activity {
                 String name = a.optString("name", Build.MODEL).trim();
                 if (name.isEmpty()) name = Build.MODEL;
                 ensureLocalNetwork();
-                KeyVault.delete();
-                prefs.edit().clear().apply();
-                Proto.Paired p = Proto.pair(hs, a.optString("code", ""), name);
-                boolean sb = KeyVault.store(p.encKey, p.macKey);
-                prefs.edit().putString("dev", p.deviceId).putString("pcId", p.pcId).putString("name", name)
-                        .putBoolean("strongbox", sb).apply();
-                saveHosts(hs, p.hostIndex);
-                authed = false;
-                runOnUiThread(this::prompt);
+                boolean sb = profiles.pair(a, hs, name);
+                selectionChanged();
+                r.put("profile", profiles.index.active());
                 r.put("ok", true);
                 r.put("strongbox", sb);
                 return r.toString();
@@ -320,7 +460,7 @@ public class MainActivity extends Activity {
                 int[] used = {0};
                 List<String> hs = hosts();
                 try {
-                    String data = Proto.call(hs, prefs.getString("dev", ""), new KeyVault(), arg, used);
+                    String data = Proto.call(hs, deviceId(), vault(), arg, used);
                     if (used[0] > 0) saveHosts(hs, used[0]);
                     JSONObject d = new JSONObject(data);
                     if (d.has("pc")) prefs.edit().putString("pcName", d.optString("pc")).apply();
@@ -330,7 +470,6 @@ public class MainActivity extends Activity {
                     r.put("data", data);
                 } catch (Exception e) {
                     if (causedBy(e, KeyPermanentlyInvalidatedException.class)) {
-                        KeyVault.delete();
                         throw new IllegalStateException("Die Schlüssel wurden von Android ungültig gemacht (Bildschirmsperre geändert?). Bitte neu koppeln.");
                     }
                     if (causedBy(e, UserNotAuthenticatedException.class)) {
@@ -375,7 +514,7 @@ public class MainActivity extends Activity {
                     throw new IllegalStateException("Einmalig nötig: Für FernSperre \"Dieser Quelle vertrauen\" bzw. \"Apps aus dieser Quelle zulassen\" einschalten, zurück zur App und nochmal auf \"Jetzt aktualisieren\" tippen.");
                 }
                 try {
-                    Updater.run(this, hosts(), prefs.getString("dev", ""), p -> js("FS.onUpd(" + p + ")"));
+                    Updater.run(this, hosts(), deviceId(), vault(), p -> js("FS.onUpd(" + p + ")"));
                 } catch (Exception e) {
                     if (causedBy(e, UserNotAuthenticatedException.class)) {
                         authed = false;
@@ -439,9 +578,10 @@ public class MainActivity extends Activity {
                 return r.toString();
             }
             case "unpair": {
-                KeyVault.delete();
-                prefs.edit().clear().apply();
-                authed = false;
+                ProfileIndex old = profiles.index;
+                try { profiles.remove(); }
+                finally { if (old != profiles.index) selectionChanged(); }
+                r.put("profile", profiles.index.active());
                 r.put("ok", true);
                 return r.toString();
             }
@@ -457,9 +597,12 @@ public class MainActivity extends Activity {
     final class Bridge {
         @JavascriptInterface
         public void call(String id, String method, String arg) {
+            ProfileIndex selected = profiles.index;
             exec.execute(() -> {
                 String res;
                 try {
+                    if (selected != profiles.index && !"state".equals(method))
+                        throw new IllegalStateException("PC wurde gewechselt. Bitte wiederholen.");
                     res = handle(method, arg);
                 } catch (Exception e) {
                     String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

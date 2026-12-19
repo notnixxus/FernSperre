@@ -7,6 +7,9 @@ using System.ServiceProcess;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyFileVersion("1.10.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.10.1-alpha")]
+
 namespace FernSperre
 {
     static class Program
