@@ -548,6 +548,7 @@ public class MainActivity extends Activity {
                 r.put("ok", true);
                 r.put("code", Updater.versionCode(this));
                 r.put("name", Updater.versionName(this));
+                r.put("pkg", getPackageName());
                 return r.toString();
             }
             case "update": {

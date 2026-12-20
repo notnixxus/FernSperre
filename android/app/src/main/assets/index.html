@@ -211,6 +211,10 @@
       <p id="updText">Neue App-Version verfügbar.</p>
       <button class="primary wide" id="btnUpd">Jetzt aktualisieren</button>
     </div>
+    <div id="pcUpdStrip" class="strip hidden">
+      <p id="pcUpdStripText">Neue Version für den PC verfügbar.</p>
+      <button class="primary wide" id="btnPcUpdStrip">PC aktualisieren</button>
+    </div>
     <div id="devBanner" class="strip alarm hidden">
       <p id="devText"></p>
       <button class="wide" id="btnDevOk">Verstanden</button>
@@ -290,6 +294,15 @@
       <h2>Notfall</h2>
       <p class="dim">Schaltet den Fernzugriff sofort ab, beendet eine laufende Fernsteuerung, bricht Timer ab und sperrt den PC. Wieder einschalten geht nur am PC in der Verwaltung.</p>
       <button class="danger fill wide" id="btnPanic" style="margin-top:14px">Notfall-Stopp</button>
+    </div>
+    <div id="pcUpdBox" class="hidden">
+      <h2>PC-Programm</h2>
+      <p class="dim" id="pcVerInfo">–</p>
+      <p class="small hidden" id="pcUpdNotes" style="white-space:pre-line;margin-top:6px"></p>
+      <div class="cluster" style="margin-top:12px">
+        <button id="btnPcCheck">Nach Updates suchen</button>
+        <button class="primary hidden" id="btnPcUpd">PC aktualisieren</button>
+      </div>
     </div>
     <h2>Dieses Handy</h2>
     <p class="dim" id="verInfo"></p>
@@ -434,6 +447,8 @@ function setStatus(s) {
   $('pwrRow').classList.toggle('hidden', !s || !can('power'));
   if (!s) $('tmBanner').classList.add('hidden');
   if (s) applyRights(s);
+  pcUpdRender();
+  if (s && !pcUpdChecked) { pcUpdChecked = true; pcUpdCheck(false); }
   $('delayBox').classList.toggle('hidden', !s || !can('power'));
   $('accessInfo').textContent = !s ? '' : (s.guestUntil ? 'Zugang bis ' + fmtDate(s.guestUntil) + ' Uhr · ' : '') +
     (s.idleMinutes ? 'Pausiert nach ' + s.idleMinutes + ' Minuten ohne Befehl' : '');
@@ -611,9 +626,9 @@ async function checkUpdate() {
   try {
     const me = await FS.call('version');
     $('verInfo').textContent = 'App-Version ' + me.name + '.';
-    if (me.name.endsWith('-alpha')) return;
     const info = await req({ cmd: 'update-info' }, true);
-    if (info.code > me.code) {
+    // the PC carries one variant (normal or alpha): only offer it to that variant
+    if (info.code > me.code && (!info.pkg || info.pkg === me.pkg)) {
       $('updText').textContent = 'Neue App-Version ' + info.name + ' ist auf dem PC bereit (du hast ' + me.name + ').';
       $('upd').classList.remove('hidden');
     }
@@ -633,6 +648,74 @@ $('btnUpd').onclick = async () => {
   } catch (e) { toast(e.message, true); updReset(); }
   finally { busy = false; }
 };
+
+// ---------- update of the PC program (from the newest GitHub release, checked and installed by the PC itself)
+let pcUpd = null, pcUpdChecked = false, pcUpdWatch = null;
+function pcUpdRender() {
+  const s = lastStatus, i = pcUpd;
+  const show = !!s && !s.guest && !!s.pcVersion;
+  $('pcUpdBox').classList.toggle('hidden', !show);
+  if (!show) { $('pcUpdStrip').classList.add('hidden'); return; }
+  const may = Array.isArray(s.perms) && s.perms.includes('unlock'); // the right itself, as the PC checks it
+  const st = s.pcUpdate || '';
+  let t = 'Auf dem PC läuft Version ' + s.pcVersion + '.';
+  if (st.startsWith('busy:')) t += ' ' + st.slice(5);
+  else if (st.startsWith('failed:')) t += ' Letztes Update: ' + st.slice(7);
+  else if (st.startsWith('done:')) t += ' ' + st.slice(5);
+  else if (i && i.err) t += ' ' + i.err;
+  else if (i && i.available) t += ' Neu auf GitHub: ' + i.latest + '.';
+  else if (i && i.latest) t += ' Das ist die neueste Version.';
+  if (i && i.available && !may) t += ' Aktualisieren darf nur ein Handy mit dem Recht „Entsperren“.';
+  $('pcVerInfo').textContent = t;
+  $('pcUpdNotes').textContent = i && i.available && i.notes ? i.notes : '';
+  $('pcUpdNotes').classList.toggle('hidden', !(i && i.available && i.notes));
+  const offer = !!(i && i.available && may && !st.startsWith('busy:'));
+  $('btnPcUpd').classList.toggle('hidden', !offer);
+  $('pcUpdStrip').classList.toggle('hidden', !offer);
+  if (offer) $('pcUpdStripText').textContent = 'Neue Version ' + i.latest + ' für den PC verfügbar (läuft: ' + s.pcVersion + ').';
+}
+async function pcUpdCheck(force) {
+  if (!lastStatus || lastStatus.guest || !lastStatus.pcVersion) return; // older PC program: no self-update yet
+  try { pcUpd = await req({ cmd: 'pc-update-info', force: !!force }, !force); }
+  catch (e) { if (force) toast(e.message, true); else pcUpdChecked = false; return; }
+  pcUpdRender();
+  if (force && pcUpd && !pcUpd.available && !pcUpd.err) toast('PC-Programm ist aktuell.');
+}
+$('btnPcCheck').onclick = async () => {
+  const b = $('btnPcCheck'); b.disabled = true;
+  try { await pcUpdCheck(true); } finally { b.disabled = false; }
+};
+function pcUpdAsk() {
+  if (busy || !pcUpd || !pcUpd.available) return;
+  openPin('pcupdate');
+}
+$('btnPcUpd').onclick = pcUpdAsk;
+$('btnPcUpdStrip').onclick = pcUpdAsk;
+async function pcUpdateRun(pw) {
+  const from = lastStatus && lastStatus.pcVersion;
+  const d = await action($('btnPcUpd'), { cmd: 'pc-update', pw, tag: pcUpd.latest }, 'Update gestartet');
+  if (!d) return;
+  $('pcUpdStrip').classList.add('hidden');
+  $('btnPcUpd').classList.add('hidden');
+  $('pcVerInfo').textContent = 'Update läuft … Die App verbindet sich danach von selbst.';
+  // watch for the restarted service: then the app may have an update too
+  clearInterval(pcUpdWatch);
+  const until = Date.now() + 5 * 60000;
+  pcUpdWatch = setInterval(async () => {
+    if (Date.now() > until) { clearInterval(pcUpdWatch); return; }
+    await refresh(true);
+    const s = lastStatus;
+    if (!s || !s.pcVersion) return;
+    const st = s.pcUpdate || '';
+    if (s.pcVersion !== from || st.startsWith('failed:')) {
+      clearInterval(pcUpdWatch);
+      pcUpd = null;
+      toast(st.startsWith('failed:') ? st.slice(7) : 'PC aktualisiert auf ' + s.pcVersion + '.', st.startsWith('failed:'));
+      pcUpdCheck(false);
+      updChecked = false; checkUpdate(); // the new PC program brings the matching app
+    }
+  }, 5000);
+}
 
 // ---------- apps
 function starIcon() {
@@ -950,13 +1033,15 @@ $('btnWinRemote').onclick = () => askRemote($('btnWinRemote'));
 let pinMode = 'unlock';
 function openPin(mode) {
   pinMode = mode;
-  const remote = mode === 'remote';
-  $('pinTitle').textContent = remote ? 'PC fernsteuern' : 'PC entsperren';
+  const remote = mode === 'remote', upd = mode === 'pcupdate';
+  $('pinTitle').textContent = upd ? 'PC aktualisieren' : remote ? 'PC fernsteuern' : 'PC entsperren';
   $('pinText').textContent = remote
     ? 'Zur Sicherheit auch hier dein Entsperr-Passwort. Am PC sieht man danach oben einen Hinweis, dass dieses Handy steuert.' +
       (lastStatus && lastStatus.ask ? ' Außerdem muss jemand am PC die Sitzung erlauben (20 Sekunden Zeit).' : '')
     : 'Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.';
-  $('pinOk').textContent = remote ? 'Verbinden' : 'Entsperren';
+  if (upd) $('pinText').textContent = 'Der PC lädt ' + (pcUpd && pcUpd.latest) + ' von GitHub, prüft die Datei und installiert sie. ' +
+    'Der Dienst startet dabei neu, die App ist rund eine Minute getrennt. Zur Bestätigung dein Entsperr-Passwort.';
+  $('pinOk').textContent = upd ? 'Aktualisieren' : remote ? 'Verbinden' : 'Entsperren';
   $('pinIn').value = '';
   $('pinDlg').classList.remove('hidden');
   syncBack();
@@ -1000,6 +1085,7 @@ function submitPin() {
   if (!pw) { $('pinIn').focus(); return; }
   closePin();
   if (pinMode === 'remote') remoteStart(pw);
+  else if (pinMode === 'pcupdate') pcUpdateRun(pw);
   else action($('btnMain'), { cmd: 'unlock', pw }, 'PC entsperrt');
 }
 $('pinOk').onclick = submitPin;

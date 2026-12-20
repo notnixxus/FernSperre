@@ -208,7 +208,7 @@ namespace FernSperre
         // FernSperre.exe carries the current APK. The phone learns version, size, SHA-256 and a one-time link
         // (valid 10 min) over the encrypted channel, downloads the file here and checks hash + signature itself.
         static byte[] apk;
-        static string apkSha, apkName;
+        static string apkSha, apkName, apkPkg;
         static long apkCode;
         static readonly object apkL = new object();
         readonly Dictionary<string, long> updTokens = new Dictionary<string, long>();
@@ -228,6 +228,7 @@ namespace FernSperre
                     var info = Json.Read(new StreamReader(j, Encoding.UTF8).ReadToEnd());
                     apkCode = info.Long("code") ?? 0;
                     apkName = info.Str("name") ?? "?";
+                    apkPkg = info.Str("pkg") ?? "de.notnixxus.fernsperre";
                     apk = ms.ToArray();
                     apkSha = Crypto.Hex(Crypto.Sha256(apk));
                 }
@@ -239,7 +240,7 @@ namespace FernSperre
         {
             if (!LoadApk()) return Json.Ok("code", 0);
             if (req.Bool("download") != true)
-                return Json.Ok("code", apkCode, "name", apkName, "size", apk.Length, "sha256", apkSha);
+                return Json.Ok("code", apkCode, "name", apkName, "pkg", apkPkg, "size", apk.Length, "sha256", apkSha);
             string tok = Crypto.Hex(Crypto.Rand(16));
             long now = K.NowMs();
             lock (updTokens)
@@ -249,7 +250,7 @@ namespace FernSperre
                 updTokens[tok] = now + 10 * 60000;
             }
             Log.W(dev.Name + " (" + ip + "): lädt App-Update " + apkName);
-            return Json.Ok("code", apkCode, "name", apkName, "size", apk.Length, "sha256", apkSha, "token", tok);
+            return Json.Ok("code", apkCode, "name", apkName, "pkg", apkPkg, "size", apk.Length, "sha256", apkSha, "token", tok);
         }
 
         void ServeUpdate(Stream ns, Socket c, IPAddress ip, string tok)
@@ -573,7 +574,7 @@ namespace FernSperre
                 long now = K.NowMs();
                 if (version != Store.S.AccessVersion || !Access.Allowed(dev, cmd, now))
                     return Json.Err("Freigabe beendet.");
-                if (result.Bool("ok") == true && cmd != "status" && cmd != "update-info")
+                if (result.Bool("ok") == true && cmd != "status" && cmd != "update-info" && cmd != "pc-update-info")
                     dev.LastAction = now;
             }
             return result;
@@ -641,6 +642,24 @@ namespace FernSperre
                 case "update-info":
                     return UpdateInfo(dev, req, ip);
 
+                case "pc-update-info":
+                    return SelfUpdate.Info(req.Bool("force") == true);
+
+                case "pc-update":
+                {
+                    var st = Store.S;
+                    if (st.PinHash == null) return Json.Err("Lege zuerst am PC in der Verwaltung ein Entsperr-Passwort fest.");
+                    string pinErr = CheckPin(dev, req.Str("pw"), ip);
+                    if (pinErr != null) return Json.Err(pinErr);
+                    lock (Store.L)
+                        if (st.AccessVersion != version || !Access.Allowed(dev, cmd, K.NowMs())) return Json.Err("Freigabe beendet.");
+                    if (host.Test) return Json.Err("Im Testmodus gibt es keine Updates.");
+                    string err = SelfUpdate.Start(dev.Name + " (" + ip + ")", req.Str("tag"));
+                    if (err != null) return Json.Err(err);
+                    NotifyAsync("FernSperre wird aktualisiert (angestoßen von " + dev.Name + ").");
+                    return Json.Ok("msg", "Update wird geladen und geprüft. Der PC-Dienst startet danach neu – die App ist dann kurz getrennt.");
+                }
+
                 case "remote-open":
                     return RemoteOpen(dev, req, ip, version);
 
@@ -694,7 +713,7 @@ namespace FernSperre
                 rights["unlock"] &= s.UnlockEnabled && s.Cred != null && s.PinHash != null;
                 // a guest does not know the unlock password: a person at the PC decides instead
                 rights["control"] &= s.ControlOn && (s.PinHash != null || dev.Guest);
-                var r = Json.Ok("pc", Environment.MachineName, "locked", locked, "agent", agent,
+                var r = Json.Ok("pc", Environment.MachineName, "pcVersion", SelfUpdate.CurrentName, "pcUpdate", SelfUpdate.StateText(), "locked", locked, "agent", agent,
                     "unlock", rights["unlock"], "remote", true, "device", dev.Name, "power", pk, "powerIn", left, "wake", wake,
                     "control", rights["control"], "ask", s.ControlAsk || dev.Guest,
                     "permissions", rights, "perms", Perm.Of(dev), "guest", dev.Guest,

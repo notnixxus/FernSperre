@@ -7,8 +7,11 @@ using System.ServiceProcess;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("1.10.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.10.1-alpha")]
+// Keep in step with the GitHub release tag (v1.15.0): the self-update compares these numbers.
+[assembly: System.Reflection.AssemblyProduct("FernSperre")]
+[assembly: System.Reflection.AssemblyTitle("FernSperre")]
+[assembly: System.Reflection.AssemblyFileVersion("1.15.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.15.0")]
 
 namespace FernSperre
 {
@@ -44,6 +47,9 @@ namespace FernSperre
 
                 case "/installieren":
                     return Setup.Install();
+
+                case SelfUpdate.Switch:
+                    return Setup.UpdateInstall();
 
                 case "/deinstallieren":
                     return Setup.Uninstall();

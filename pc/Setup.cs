@@ -87,6 +87,53 @@ namespace FernSperre
         {
             try
             {
+                InstallCore();
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Ui.Info(null, "Installation fehlgeschlagen:\n" + ex.Message, true);
+                return 1;
+            }
+        }
+
+        /// Started by the service (SYSTEM, no window) from a verified download in the update folder.
+        /// Same steps as Install, no dialogs; on error the previous exe is put back and started.
+        public static int UpdateInstall()
+        {
+            Log.Init(K.DataDir);
+            string result = Path.Combine(SelfUpdate.Dir, "ergebnis.txt");
+            string backup = Path.Combine(SelfUpdate.Dir, "vorher.exe");
+            string ver = SelfUpdate.CurrentName;
+            try
+            {
+                if (K.SamePath(K.SelfExe, K.InstallExe)) throw new Exception("Falscher Aufruf.");
+                if (!Native.IsElevatedAdmin()) throw new Exception("Adminrechte nötig.");
+                Thread.Sleep(1500); // let the service finish its answer to the phone
+                if (File.Exists(K.InstallExe)) File.Copy(K.InstallExe, backup, true);
+                InstallCore();
+                File.WriteAllText(result, "ok\n" + ver);
+                Log.W("PC-Update installiert: " + ver);
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.W("PC-Update fehlgeschlagen, alte Version wird wiederhergestellt: " + ex.Message);
+                try
+                {
+                    StopService();
+                    if (File.Exists(backup)) WriteFileReplacing(K.InstallExe, File.ReadAllBytes(backup));
+                    using (var sc = new ServiceController(K.ServiceName)) sc.Start();
+                }
+                catch (Exception ex2) { Log.W("Wiederherstellen fehlgeschlagen: " + ex2.Message); }
+                try { File.WriteAllText(result, "fehler\n" + ex.Message); } catch { }
+                return 1;
+            }
+        }
+
+        static void InstallCore()
+        {
+            {
                 if (!Native.IsElevatedAdmin()) throw new Exception("Adminrechte nötig.");
                 StopService();
                 KillOtherInstances();
@@ -161,12 +208,6 @@ namespace FernSperre
                     sc.Start();
                     sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
                 }
-                return 0;
-            }
-            catch (Exception ex)
-            {
-                Ui.Info(null, "Installation fehlgeschlagen:\n" + ex.Message, true);
-                return 1;
             }
         }
 

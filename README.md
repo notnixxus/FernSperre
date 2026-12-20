@@ -24,7 +24,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 - [Von unterwegs mit Tailscale](#von-unterwegs-mit-tailscale)
 - [Sicherheit](#sicherheit)
 - [So funktioniert es intern](#so-funktioniert-es-intern)
-- [App-Updates über den PC](#app-updates-über-den-pc)
+- [Updates aus der App](#updates-aus-der-app)
 - [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
 - [Selbst bauen](#selbst-bauen)
 - [Tests](#tests)
@@ -46,7 +46,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 ## Aktueller Stand im Quellcode
 
-`main` ist schlanker als die 1.10.1 Alpha (App 1.14). Dabei geblieben sind Sperren, Entsperren, Starten, Ausschalten mit Timer, Programme, Fenster, die **Fernsteuerung**, Rechte und Gäste, Notfall-Stopp, mehrere PC-Profile und das Widget. **Für diesen Stand gibt es noch kein Release und noch keinen Test auf echter Hardware.** Wer ihn nutzen will, baut ihn selbst (siehe [Selbst bauen](#selbst-bauen)).
+`main` ist schlanker als die 1.10.1 Alpha (PC-Programm 1.15.0, App 1.15). **Neu in 1.15:** PC-Programm und App lassen sich aus der App heraus aktualisieren (siehe [Updates aus der App](#updates-aus-der-app)). Dabei geblieben sind Sperren, Entsperren, Starten, Ausschalten mit Timer, Programme, Fenster, die **Fernsteuerung**, Rechte und Gäste, Notfall-Stopp, mehrere PC-Profile und das Widget. **Für diesen Stand gibt es noch kein Release und noch keinen Test auf echter Hardware.** Wer ihn nutzen will, baut ihn selbst (siehe [Selbst bauen](#selbst-bauen)).
 
 Was sich gegenüber der Alpha ändert:
 
@@ -381,13 +381,35 @@ flowchart LR
 
 ---
 
-## App-Updates über den PC
+## Updates aus der App
 
-Wenn `FernSperre.exe` eine neuere, passend signierte reguläre APK enthält, meldet die App beim nächsten Öffnen „Neue App-Version … ist auf dem PC bereit“. Ein Tipp auf **Jetzt aktualisieren** genügt. Die veröffentlichten Windows-EXEs v1.10.0 und v1.10.1-alpha werden ohne eingebettete APK ausgeliefert. Installiere die passende APK separat über [Downloads](#downloads).
+Ab Version 1.15 aktualisierst du PC-Programm und App direkt vom Handy aus, ohne eine neue EXE herunterzuladen. Einmal von Hand musst du 1.15 noch installieren, ältere Versionen können sich nicht selbst aktualisieren.
 
-- Die App lädt das Update nur vom gekoppelten PC. Version, Größe und Prüfsumme kommen verschlüsselt, der Download-Link gilt einmal und 10 Minuten.
+**PC-Programm**
+
+1. Die App fragt beim Öffnen den PC, ob es ein neueres Release gibt. Der PC schaut dafür auf GitHub nach dem neuesten Release von `notnixxus/FernSperre` (höchstens alle 30 Minuten, unter **Optionen → Nach Updates suchen** sofort).
+2. Gibt es eins, erscheint oben **„Neue Version … für den PC verfügbar“**. Ein Tipp auf **PC aktualisieren**, dann das Entsperr-Passwort eingeben.
+3. Der PC-Dienst lädt `FernSperre.exe` und `SHA256SUMS.txt` aus dem Release und prüft beides. Die Größe muss stimmen, die SHA-256 muss passen, und die Datei muss genau die Version des Releases tragen. Ältere oder gleiche Versionen nimmt er nie.
+4. Danach installiert sich die neue EXE selbst: Dienst stoppen, Dateien ersetzen, Dienst starten. Geht dabei etwas schief, kommt automatisch die vorherige EXE zurück und die App zeigt den Fehler. Die App ist rund eine Minute getrennt und verbindet sich dann von selbst.
+
+Wer darf: nur gekoppelte Handys mit dem Recht **Entsperren** und nur mit dem Entsperr-Passwort. Gäste sehen nichts davon. Falsche Passwörter zählen zur gleichen Sperre wie beim Entsperren.
+
+**App**
+
+Jede `FernSperre.exe` bringt die passende App mit. Ist sie neuer als die App auf dem Handy, meldet die App „Neue App-Version … ist auf dem PC bereit“, ein Tipp auf **Jetzt aktualisieren** genügt. Nach einem PC-Update schaut die App sofort nach. Die normale App und die Alpha-App sind für Android zwei verschiedene Apps. Der PC bietet nur der Variante ein Update an, die er mitbringt.
+
+- Die App lädt ihr Update nur vom gekoppelten PC. Version, Größe und Prüfsumme kommen verschlüsselt, der Download-Link gilt einmal und 10 Minuten.
 - Vor der Installation prüft die App Prüfsumme, Paketname, Version und Signatur. Android installiert ohnehin nur Updates mit demselben Schlüssel.
 - Beim ersten Mal fragt Android, ob FernSperre Apps installieren darf. Einschalten, zurück und nochmal tippen.
+
+**Ein Release veröffentlichen, damit die Updates ankommen**
+
+- Tag `vX.Y.Z`, genau passend zur Version in `pc/Program.cs` (`AssemblyFileVersion`), zum Beispiel `v1.15.0`.
+- Dateien: `FernSperre.exe` und `SHA256SUMS.txt` (Zeile `<sha256>  FernSperre.exe`). Die APK steckt schon in der EXE.
+- Nicht als „Pre-release“ und nicht als Entwurf markieren. Der PC nimmt nur das Release, das GitHub als „Latest“ führt.
+- Der PC fragt GitHub ohne Anmeldung. **Das klappt nur, wenn das Repository öffentlich ist.** Bei einem privaten Repository findet der PC kein Update.
+
+**Ehrlich zur Sicherheit:** Der PC vertraut dem, was im GitHub-Release liegt: HTTPS, nur dieses eine Repository, nur die GitHub-Downloadserver, Prüfsumme und Version. Die Prüfsumme schützt vor kaputten Downloads, aber nicht vor jemandem, der dein GitHub-Konto übernimmt. Der könnte ein Release hochladen, das als SYSTEM läuft. Schütze das GitHub-Konto deshalb mit Zwei-Faktor-Anmeldung. Eine eigene Signatur der Releases, die nur dein Schlüssel erzeugen kann, wäre der nächste Schritt.
 
 ---
 
@@ -479,6 +501,7 @@ Reihenfolge im Skript: erst die DLL, dann das Programmsymbol, dann (mit `-Apk`) 
 | Test | Was er prüft | Aufruf |
 |---|---|---|
 | **Protokoll** (`test/TestClient.java`) | Koppeln, Verschlüsselung, falsche Schlüssel und gefälschte Antworten, Sperren, Entsperr-Passwort samt Pause, Programme, Fenster, Herunterfahren mit Abbrechen, das Startsignal (Aufbau, Ablehnung falscher Ziele, Senden und Empfangen) und das App-Update, gegen einen Testserver | siehe unten |
+| **Rechte und Selbst-Update** (`test/AccessTests.cs`, `test/UpdateTests.cs`) | Rechte pro Handy und Gast; beim Update: Versionsvergleich ohne Rückschritt, Prüfsummenliste, nur das feste Repository und GitHubs Downloadserver, falsche Größe oder Prüfsumme verwirft das Update, wer aktualisieren darf | `powershell -File test\alpha.ps1` |
 | **Anmeldebaustein** (`test/cp_harness.cpp`) | Lädt die DLL wie Windows: beide Szenarien, V2-Schnittstellen, SID, Ablehnungen und das Protokoll FSU2 | mit clang bauen und starten |
 | **Oberfläche** (`test/make-preview.ps1`) | Erzeugt `test/ui-vorschau.html`: die echte App-Oberfläche mit gespielter Gegenstelle, im Browser bedienbar | `powershell -File test\make-preview.ps1` |
 
@@ -501,7 +524,7 @@ Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. 
 FernSperre-Quellcode/
 ├─ build.ps1                  baut DLL, App und EXE
 ├─ pc/                        PC-Programm (C#, .NET Framework 4.7.1, WinForms)
-│  ├─ Program.cs              Einstieg: Einrichtung, /dienst, /agent, /verwaltung, /testserver
+│  ├─ Program.cs              Einstieg: Einrichtung, /dienst, /agent, /verwaltung, /update-installieren, /testserver
 │  ├─ Service.cs              Windows-Dienst, Sperren/Entsperren, Herunterfahren, Admin-Pipe
 │  ├─ Core.cs                 Netzwerk, Koppeln, Protokoll, Befehle, Aussperren
 │  ├─ Access.cs               Rechte, Gäste, Fristen, Prüfung der Befehle ans Hintergrundprogramm
@@ -513,6 +536,7 @@ FernSperre-Quellcode/
 │  ├─ Procs.cs                Programmliste für den Timer (beim Benutzer)
 │  ├─ Admin.cs                Verwaltung
 │  ├─ Setup.cs                Installieren, Aktualisieren, Entfernen
+│  ├─ SelfUpdate.cs           Selbst-Update aus dem GitHub-Release (prüfen, laden, installieren lassen)
 │  ├─ Store.cs                verschlüsselter Speicher (DPAPI)
 │  ├─ Native.cs               Windows-API (Sitzungen, Pipes, Token)
 │  ├─ Common.cs               Hilfen (JSON, Protokoll-Nachrichten, Pfade)
@@ -540,4 +564,5 @@ FernSperre-Quellcode/
 - **Benachrichtigungen bei geschlossener App** gibt es nicht: dafür bräuchte es einen Server im Internet, und den gibt es bei FernSperre absichtlich nicht.
 - **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
 - **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
+- **Selbst-Update nur ab 1.15** und nur aus einem öffentlichen GitHub-Repository (siehe [Updates aus der App](#updates-aus-der-app)).
 - **Der Rechner muss erreichbar sein:** im selben Netz oder über Tailscale. Einen Weg über das offene Internet gibt es absichtlich nicht.

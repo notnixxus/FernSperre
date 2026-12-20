@@ -48,6 +48,8 @@ final class Updater {
         if (!info.optBoolean("ok", false)) throw new IllegalStateException(info.optString("err", "Der PC bietet kein Update an."));
         long code = info.optLong("code", 0), size = info.optLong("size", 0);
         String sha = info.optString("sha256", ""), tok = info.optString("token", "");
+        if (!ctx.getPackageName().equals(info.optString("pkg", ctx.getPackageName())))
+            throw new IllegalStateException("Der PC bringt die andere App-Variante mit (" + info.optString("pkg") + ").");
         if (code <= versionCode(ctx)) throw new IllegalStateException("Die App ist schon aktuell.");
         if (size <= 0 || size > 64L * 1024 * 1024 || !sha.matches("[0-9a-f]{64}") || !tok.matches("[0-9a-f]{32}"))
             throw new IllegalStateException("Ungültige Update-Angaben vom PC.");

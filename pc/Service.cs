@@ -66,7 +66,8 @@ namespace FernSperre
             Store.SecureDir(K.DataDir);
             Log.Init(K.DataDir);
             Store.Load(K.DataDir);
-            Log.W("Dienst gestartet. Geräte: " + Store.S.Devices.Count + ", Entsperren: " +
+            SelfUpdate.LoadResult();
+            Log.W("Dienst gestartet (" + SelfUpdate.CurrentName + "). Geräte: " + Store.S.Devices.Count + ", Entsperren: " +
                   (Store.S.UnlockEnabled && Store.S.Cred != null ? "an" : "aus"));
             core = new Core(this);
             core.Start(IPAddress.IPv6Any, K.Port);

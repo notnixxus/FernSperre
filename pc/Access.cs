@@ -46,6 +46,9 @@ namespace FernSperre
             switch (cmd)
             {
                 case "status": case "update-info": return true;
+                // the PC program replaces itself (as SYSTEM): never for guests, only phones that may unlock
+                case "pc-update-info": return !d.Guest;
+                case "pc-update": return !d.Guest && Granted(d, "unlock");
                 case "lock": case "unlock": case "power": return Granted(d, cmd);
                 case "timer": case "timer-cancel": case "procs": return Granted(d, "power"); // procs: program list for the timer
                 case "launch": case "apps": return Granted(d, "apps");

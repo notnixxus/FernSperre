@@ -112,11 +112,12 @@ $apkRes = @()
 if (Test-Path "$release\FernSperre.apk") {
     $bt = Get-ChildItem (Join-Path $androidSdk 'build-tools') -Directory | Sort-Object { [version]($_.Name -replace '[^\d.].*$', '') } | Select-Object -Last 1
     $line = (& "$($bt.FullName)\aapt2.exe" dump badging "$release\FernSperre.apk" | Select-String '^package:' | Select-Object -First 1).Line
-    if ($line -notmatch "versionCode='(\d+)' versionName='([^']*)'") { throw 'APK-Version nicht lesbar' }
-    '{"code":' + $matches[1] + ',"name":"' + $matches[2] + '"}' | Set-Content "$obj\apk.json" -Encoding ascii -NoNewline
+    if ($line -notmatch "name='([a-z0-9_.]+)' versionCode='(\d+)' versionName='([^']*)'") { throw 'APK-Version nicht lesbar' }
+    $apkPkg = $matches[1]; $apkCode = $matches[2]; $apkName = $matches[3]
+    '{"code":' + $apkCode + ',"name":"' + $apkName + '","pkg":"' + $apkPkg + '"}' | Set-Content "$obj\apk.json" -Encoding ascii -NoNewline
     Copy-Item "$release\FernSperre.apk" "$obj\FernSperre.apk" -Force
     $apkRes = "/resource:$obj\FernSperre.apk,FernSperre.apk", "/resource:$obj\apk.json,apk.json"
-    Write-Host "Eingebettete App: $($matches[2]) (Code $($matches[1]))"
+    Write-Host "Eingebettete App: $apkName (Code $apkCode, $apkPkg)"
 }
 
 $refs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.ServiceProcess',
