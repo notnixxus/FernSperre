@@ -21,7 +21,7 @@ namespace FernSperre
             catch (Exception ex) { return part == null || ex.Message.Contains(part); }
         }
 
-        const string Pre = "https://github.com/notnixxus/FernSperre-Releases/releases/download/";
+        const string Pre = "https://github.com/notnixxus/FernSperre/releases/download/";
 
         static SelfUpdate.GhRelease Rel(string tag, long size = 1000, string exeUrl = null, bool sums = true, bool pre = false)
         {
@@ -55,8 +55,8 @@ namespace FernSperre
             Check(SelfUpdate.Pick(Rel("v1.16.0", sums: false), out err) == null && err.Contains("SHA256SUMS"), "release without checksums is refused");
             Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: "https://evil.example/FernSperre.exe"), out err) == null, "foreign download address is refused");
             Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: Pre + "v1.15.0/FernSperre.exe"), out err) == null, "download from another release is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: "https://github.com/notnixxus/FernSperre/releases/download/v1.16.0/FernSperre.exe"), out err) == null,
-                  "download from the source repository is refused");
+            Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: "https://github.com/notnixxus/FernSperre-Fork/releases/download/v1.16.0/FernSperre.exe"), out err) == null,
+                  "download from another repository is refused");
             Check(SelfUpdate.Pick(Rel("v1.16.0", size: SelfUpdate.MaxExe + 1), out err) == null, "oversized file is refused");
             Check(SelfUpdate.Pick(Rel("nightly"), out err) == null, "release without version is refused");
 
@@ -79,7 +79,7 @@ namespace FernSperre
             apiAnswer = Json.Write(Rel("v1.16.0"));
             var i = SelfUpdate.Info(true);
             Check(i.Bool("available") == true && i.Str("latest") == "v1.16.0" && i.Str("current") == "1.15.0", "newer release is offered");
-            Check(urls.Count == 1 && urls[0] == "https://api.github.com/repos/notnixxus/FernSperre-Releases/releases/latest", "only the fixed repository is asked");
+            Check(urls.Count == 1 && urls[0] == "https://api.github.com/repos/notnixxus/FernSperre/releases/latest", "only the fixed repository is asked");
             SelfUpdate.Info(false);
             Check(urls.Count == 1, "answer is cached");
             apiAnswer = Json.Write(Rel("v1.15.0"));

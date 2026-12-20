@@ -387,7 +387,7 @@ Ab Version 1.15 aktualisierst du PC-Programm und App direkt vom Handy aus, ohne 
 
 **PC-Programm**
 
-1. Die App fragt beim Öffnen den PC, ob es ein neueres Release gibt. Der PC schaut dafür auf GitHub nach dem neuesten Release von [`notnixxus/FernSperre-Releases`](https://github.com/notnixxus/FernSperre-Releases) (höchstens alle 30 Minuten, unter **Optionen → Nach Updates suchen** sofort).
+1. Die App fragt beim Öffnen den PC, ob es ein neueres Release gibt. Der PC schaut dafür auf GitHub nach dem neuesten Release von `notnixxus/FernSperre` (höchstens alle 30 Minuten, unter **Optionen → Nach Updates suchen** sofort).
 2. Gibt es eins, erscheint oben **„Neue Version … für den PC verfügbar“**. Ein Tipp auf **PC aktualisieren**, dann das Entsperr-Passwort eingeben.
 3. Der PC-Dienst lädt `FernSperre.exe` und `SHA256SUMS.txt` aus dem Release und prüft beides. Die Größe muss stimmen, die SHA-256 muss passen, und die Datei muss genau die Version des Releases tragen. Ältere oder gleiche Versionen nimmt er nie.
 4. Danach installiert sich die neue EXE selbst: Dienst stoppen, Dateien ersetzen, Dienst starten. Geht dabei etwas schief, kommt automatisch die vorherige EXE zurück und die App zeigt den Fehler. Die App ist rund eine Minute getrennt und verbindet sich dann von selbst.
@@ -407,9 +407,9 @@ Jede `FernSperre.exe` bringt die passende App mit. Ist sie neuer als die App auf
 - Tag `vX.Y.Z`, genau passend zur Version in `pc/Program.cs` (`AssemblyFileVersion`), zum Beispiel `v1.15.0`.
 - Dateien: `FernSperre.exe` und `SHA256SUMS.txt` (Zeile `<sha256>  FernSperre.exe`). Die APK steckt schon in der EXE.
 - Nicht als „Pre-release“ und nicht als Entwurf markieren. Der PC nimmt nur das Release, das GitHub als „Latest“ führt.
-- **Wohin:** in das öffentliche Repository `notnixxus/FernSperre-Releases`, nicht in dieses hier. Der PC fragt GitHub ohne Anmeldung, und ein privates Repository liefert ihm nichts. So bleibt der Quellcode privat, öffentlich sind nur EXE und Prüfsummen.
+- Der PC fragt GitHub ohne Anmeldung. Das klappt nur, solange dieses Repository öffentlich ist. Wird es privat, findet der PC keine Updates mehr.
 
-**Ehrlich zur Sicherheit:** Der PC vertraut dem, was im GitHub-Release liegt: HTTPS, nur das eine Release-Repository, nur die GitHub-Downloadserver, Prüfsumme und Version. Die Prüfsumme schützt vor kaputten Downloads, aber nicht vor jemandem, der dein GitHub-Konto übernimmt. Der könnte ein Release hochladen, das als SYSTEM läuft. Schütze das GitHub-Konto deshalb mit Zwei-Faktor-Anmeldung. Eine eigene Signatur der Releases, die nur dein Schlüssel erzeugen kann, wäre der nächste Schritt.
+**Ehrlich zur Sicherheit:** Der PC vertraut dem, was im GitHub-Release liegt: HTTPS, nur dieses eine Repository, nur die GitHub-Downloadserver, Prüfsumme und Version. Die Prüfsumme schützt vor kaputten Downloads, aber nicht vor jemandem, der dein GitHub-Konto übernimmt. Der könnte ein Release hochladen, das als SYSTEM läuft. Schütze das GitHub-Konto deshalb mit Zwei-Faktor-Anmeldung. Eine eigene Signatur der Releases, die nur dein Schlüssel erzeugen kann, wäre der nächste Schritt.
 
 ---
 
@@ -564,5 +564,5 @@ FernSperre-Quellcode/
 - **Benachrichtigungen bei geschlossener App** gibt es nicht: dafür bräuchte es einen Server im Internet, und den gibt es bei FernSperre absichtlich nicht.
 - **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
 - **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
-- **Selbst-Update nur ab 1.15** und nur aus dem öffentlichen Release-Repository `notnixxus/FernSperre-Releases` (siehe [Updates aus der App](#updates-aus-der-app)).
+- **Selbst-Update nur ab 1.15** und nur, solange dieses Repository öffentlich ist (siehe [Updates aus der App](#updates-aus-der-app)).
 - **Der Rechner muss erreichbar sein:** im selben Netz oder über Tailscale. Einen Weg über das offene Internet gibt es absichtlich nicht.
