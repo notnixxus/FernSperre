@@ -158,6 +158,148 @@
     .columns { display:grid; grid-template-columns:1fr 1fr; gap:30px }
     .tabbar button { font-size:14px }
   }
+  /* The selected accent drives navigation and actions. Warnings have their own color. */
+  :root {
+    color-scheme:dark;
+    --nacht:#0a1018; --schiefer:#121c28; --schiefer2:#1b2939; --fuge:#304052;
+    --kreide:#f1f6fc; --asche:#afbdce; --signal:#ff9195; --signal-tief:#b32238;
+    --accent:#52dbc3; --on-accent:#071116; --alert-line:#753e4d;
+    --glow:rgba(82,219,195,.22); --tint:rgba(82,219,195,.09);
+    --bar:68px;
+  }
+  :root[data-theme="oled"] {
+    --nacht:#000; --schiefer:#0d0e10; --schiefer2:#191a1d; --fuge:#33363a;
+    --kreide:#fafafa; --asche:#b2b4b8;
+  }
+  :root[data-theme="day"] {
+    color-scheme:light;
+    --nacht:#f4f7fa; --schiefer:#fff; --schiefer2:#e7edf3; --fuge:#c7d2df;
+    --kreide:#102134; --asche:#46596e; --signal:#af1833; --alert-line:#e098a5;
+    --on-accent:#fff;
+  }
+  h1, .state { letter-spacing:-.03em }
+  h2 { font-size:18px; letter-spacing:-.015em }
+  .page > h2:first-child { margin-top:4px }
+  .top { padding-bottom:14px; border-bottom:1px solid var(--fuge) }
+  .top .grow { border-inline-start:3px solid var(--accent); padding-inline-start:12px }
+  button { background:var(--schiefer) }
+  button.primary, #saveProfile {
+    background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:650;
+  }
+  button.primary:active, #saveProfile:active { background:var(--accent); filter:brightness(.92) }
+  button.danger { border-color:var(--alert-line) }
+  button.icon, .star, .tabbar button { background:transparent }
+  button.icon, .star { min-width:44px; min-height:44px }
+  .row button.go, .win .acts button { min-height:44px }
+  .star { color:var(--asche) }
+  .star.on, .group, #transfer, #readout { color:var(--accent) }
+  .group { font-weight:600 }
+  .cluster .selected { border-color:var(--accent); background:var(--tint) }
+  input, textarea, select { caret-color:var(--accent); accent-color:var(--accent) }
+  input:focus, textarea:focus, select:focus { border-color:var(--accent) }
+  input::placeholder, textarea::placeholder { color:var(--asche); opacity:1 }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  .hero { padding:clamp(28px,6vh,60px) 0 30px }
+  .hero .state { font-weight:520; font-size:clamp(28px,8.5vw,44px); text-align:center }
+  .lock.open, #vLock .lock { filter:drop-shadow(0 0 20px var(--glow)) }
+  .lock.open .shackle, .lock.open .body, #vLock .lock .shackle, #vLock .lock .body { stroke:var(--accent) }
+  .lock.open .body, #vLock .lock .body { fill:var(--tint); stroke-width:4 }
+  .lock.open .hole, #vLock .lock .hole { fill:var(--accent) }
+  .lock.zu .hole { fill:var(--nacht) }
+  .strip { background:var(--schiefer) }
+  .pwr button { color:var(--kreide); padding-inline:6px; flex-wrap:wrap }
+  #delayBox { align-items:center; justify-content:space-between }
+  #delayBox label { margin:0 }
+  #delay { flex:1 1 124px }
+  #liveDlg .lhead, .tabbar { background:var(--schiefer) }
+  #liveBox { background:var(--nacht) }
+  #liveNote { background:var(--schiefer); border-radius:12px; padding:16px; color:var(--kreide) }
+  .dot.on { background:var(--accent); box-shadow:0 0 0 4px var(--glow) }
+  .sheet::before { background:var(--fuge) }
+  #toast.err { color:var(--signal) }
+  .tabbar button { justify-content:center; padding:4px 1px; min-width:0 }
+  .tabbar button.on { font-weight:650; background:var(--tint) }
+  .tabbar button.on::before { height:3px; left:23%; right:23%; background:var(--accent) }
+  .tabbar button[data-tab="pApps"] { flex-grow:1.45 }
+  #appearance { flex:1 0 100%; padding:8px 0 }
+  #profileIcon { flex:1 0 100% }
+  .themeModes, #swatches { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+  .themeModes button { color:var(--asche); padding:6px }
+  .themeModes button[aria-pressed=true] {
+    color:var(--accent); font-weight:650; background:var(--tint); border-color:var(--accent);
+  }
+  #swatches { grid-template-columns:repeat(6,1fr); gap:0; margin:9px 0 }
+  #swatches button { display:grid; place-items:center; padding:0; border:0; background:transparent }
+  #swatches button::before {
+    content:""; display:grid; place-items:center; color:var(--tick); font-weight:700; font-size:18px;
+    width:30px; height:30px; border-radius:50%; background:var(--sample); box-shadow:inset 0 0 0 1px #0001;
+  }
+  #swatches button[aria-pressed=true]::before { content:"✓"; outline:2px solid var(--kreide); outline-offset:3px }
+  .themeColor { display:flex; align-items:center; gap:12px; justify-content:space-between }
+  .themeColor label { margin:0; color:var(--kreide); font-size:14px }
+  #profileColor { width:128px; text-align:center; font-family:monospace; text-transform:uppercase }
+  #profileColor[aria-invalid=true] { border-color:var(--signal) }
+  #colorError { margin-top:6px }
+  #profiles button { min-width:0; overflow-wrap:anywhere }
+  @media(max-width:359px) {
+    .tabbar button { font-size:10px }
+    .page { padding-inline:14px }
+    .win .acts { flex-wrap:wrap }
+    .win .acts button { flex-basis:42% }
+  }
+  @media(max-height:540px) {
+    :root { --bar:54px }
+    .hero { padding:10px 0 14px }
+    .hero .lock { height:80px; width:70px }
+    .state-sub:empty { display:none }
+    .tabbar button { gap:2px }
+  }
+  @media(min-width:740px) {
+    .setup, .sheet { max-width:560px; margin-inline:auto }
+    .top { max-width:920px; margin-inline:auto }
+    .tabbar { padding-inline:max(0px,calc((100vw - 920px)/2)) }
+  }
+
+  #livePanel { background:var(--schiefer); border-top:1px solid var(--fuge); max-height:47vh; overflow:auto }
+  #livePanel.folded { display:none }
+  #liveDialogActions, .liveRow { display:flex; gap:7px; padding:8px 12px; align-items:center }
+  .liveRow button, #livePanel select { flex:1; min-width:0; font-size:13px; padding:7px 4px; min-height:40px }
+  .liveRow button[aria-pressed=true], #liveControl[aria-pressed=true] {
+    background:var(--tint); color:var(--accent); border-color:var(--accent);
+  }
+  #livePanel select { border-radius:10px; background:var(--schiefer2); color:var(--kreide); border:1px solid var(--fuge) }
+  #liveControl,#liveFold { font-size:13px; padding:7px 9px; min-height:38px }
+  #liveControl[aria-pressed=true]::before { content:'● '; color:var(--accent) }
+  #liveDlg .lhead { padding:8px 6px 8px 12px; gap:6px }
+  #liveInfo { font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  #liveBox { overscroll-behavior:contain; touch-action:pan-x pan-y; background:#06090c }
+  #liveImg { -webkit-user-drag:none; -webkit-touch-callout:none }
+  #liveBox.controlling { box-shadow:inset 0 0 0 2px var(--accent) }
+  #liveNote { overflow:auto; max-height:100% }
+  #liveInput { width:100%; min-height:82px; resize:vertical; font:inherit; border:1px solid var(--fuge); border-radius:12px;
+      background:var(--schiefer2); color:var(--kreide); padding:12px; user-select:text }
+  #liveWriter .sheet { max-height:96vh; overflow:auto }
+  #liveWriter h2 { margin-top:0 }
+  #liveStatus { padding:0 12px 6px; font-size:13px; color:var(--asche) }
+  #liveDlg .acts button { overflow-wrap:anywhere }
+  #liveDlg .acts { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  #liveMarker { position:fixed; width:24px; height:24px; border:2px solid white; box-shadow:0 0 0 2px #111,0 0 0 6px var(--accent);
+    pointer-events:none; border-radius:50%; transform:translate(-50%,-50%); z-index:10 }
+  #launchHint { padding:12px; border-inline-start:3px solid var(--accent); background:var(--tint); margin:0 0 12px }
+  .appActions { display:flex; gap:6px }
+  .appActions button.go { padding:8px 10px }
+  #liveTools { overflow-x:auto }
+  #liveTools button { flex-shrink:0; flex-basis:auto }
+  @media(orientation:landscape) and (max-height:600px) {
+    #liveDlg { display:grid; grid-template-columns:1fr minmax(260px,34%); grid-template-rows:auto minmax(0,1fr) }
+    #liveDlg .lhead { grid-column:1/-1 }
+    #livePanel { max-height:none; grid-column:2; grid-row:2 }
+    #liveBox { grid-column:1; grid-row:2; min-width:0 }
+    #liveDlg.expanded #liveBox { grid-column:1/-1 }
+    #liveDlg .acts { grid-template-columns:1fr 1fr }
+  }
 </style>
 </head>
 <body>
@@ -236,10 +378,13 @@
 
   <div id="pApps" class="page hidden">
     <input id="search" class="search" placeholder="Programm suchen" autocomplete="off">
+    <p class="small">Weitere Programme am PC über das Schloss im Infobereich → Programm freigeben… hinzufügen. Danach hier aktualisieren.</p>
     <div id="appList"></div>
   </div>
 
   <div id="pWins" class="page hidden">
+    <div id="launchHint" class="hidden"></div>
+    <input id="winSearch" class="search" type="search" placeholder="Fenster oder Programm suchen">
     <div id="winList"></div>
   </div>
 
@@ -256,6 +401,10 @@
       <div class="group">Handy → PC</div>
       <div class="cluster"><button id="pickFiles">Dateien / Fotos</button><button id="pickTree">Ordner wählen</button><button id="selection">Auswahl prüfen</button></div>
       <div id="choice" class="small">Auch über „Teilen“ aus anderen Apps möglich.</div>
+      <div class="cluster">
+        <select id="uploadFilter" aria-label="Dateiauswahl"><option value="all">Alle Formate</option><option value="photos">Nur Bilder</option></select>
+        <select id="conflict" aria-label="Bei gleichem Namen"><option value="stop">Bei Konflikt stoppen</option><option value="skip">Vorhandene überspringen</option><option value="version">Beide behalten</option></select>
+      </div>
       <div class="cluster"><button id="sendQueue" class="primary">Senden</button><button id="forgetFiles">Auswahl löschen</button></div>
       <div class="group">PC → Handy</div>
       <div class="cluster"><button id="target">Zielordner wählen</button></div>
@@ -279,7 +428,20 @@
     <div class="cluster" id="profiles"></div><button id="morePc">PC hinzufügen</button>
     <label for="profileName">Anzeigename</label><input id="profileName" maxlength="64">
     <div class="cluster"><select id="profileIcon" aria-label="Gerät"><option value="desktop">Desktop</option><option value="laptop">Laptop</option><option value="server">Server</option><option value="game">Gaming</option></select>
-    <select id="profileColor" aria-label="Akzent"><option value="#EF4444">Rot</option><option value="#7DD3FC">Blau</option><option value="#86EFAC">Grün</option><option value="#C4B5FD">Violett</option></select>
+    <div id="appearance">
+      <div class="themeModes" role="group" aria-label="Darstellung">
+        <button type="button" data-mode="night">Nacht</button>
+        <button type="button" data-mode="oled">Schwarz</button>
+        <button type="button" data-mode="day">Hell</button>
+      </div>
+      <div id="swatches" role="group" aria-label="Akzentfarbe"></div>
+      <div class="themeColor">
+        <label for="profileColor">Eigene Farbe</label>
+        <input id="profileColor" maxlength="7" placeholder="#52DBC3" spellcheck="false"
+          autocapitalize="characters" autocomplete="off" aria-describedby="colorError">
+      </div>
+      <p class="warn hidden" id="colorError" role="alert">Gib sechs Hex-Zeichen ein, z. B. #52DBC3.</p>
+    </div>
     <button id="saveProfile">Speichern</button></div>
     <div class="cluster"><button id="wearToggle">Sperrhinweis</button><button id="notifyToggle">Übertragungsmeldungen</button></div>
     <p class="small" id="accessInfo"></p>
@@ -334,15 +496,46 @@
       <div id="liveTitle"></div>
       <div class="small" id="liveMeta"><span class="dot" id="liveDot"></span><span id="liveInfo"></span></div>
     </div>
+    <button id="liveControl" aria-pressed="false">Bedienen</button>
+    <button id="liveFold" aria-expanded="true" aria-controls="livePanel">Bild</button>
     <button class="icon" id="liveClose" aria-label="Live-Ansicht schließen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div id="liveBox"><img id="liveImg" alt=""><div id="liveNote" class="hidden"></div></div>
-  <div class="cluster" id="liveTools"></div>
-  <div class="acts">
-    <button id="livePause">Pause</button>
-    <button id="liveFocus">Nach vorne</button>
-    <button id="liveMin">Minimieren</button>
-    <button id="liveCloseWin" class="danger">Schließen</button>
+  <div id="liveMarker" class="hidden"></div>
+  <div id="livePanel">
+    <div class="liveRow">
+      <button id="livePan" aria-pressed="true">Ansicht</button>
+      <button id="liveTap" aria-pressed="false" disabled>Antippen</button>
+      <button id="liveType" disabled>Schreiben</button>
+    </div>
+    <div class="small" id="liveStatus" role="status">Mit zwei Fingern zoomen oder zum Vergrößern tippen.</div>
+    <div class="liveRow">
+      <button id="liveFit">Einpassen</button>
+      <button id="liveUp" disabled aria-label="Nach oben scrollen">↑</button>
+      <button id="liveDown" disabled aria-label="Nach unten scrollen">↓</button>
+      <select id="quality" aria-label="Bildqualität">
+        <option value="auto">Auto</option><option value="fast">Flüssig</option><option value="detail">Details</option>
+      </select>
+    </div>
+    <div class="cluster" id="liveTools"></div>
+    <div class="acts">
+      <button id="livePause">Pause</button>
+      <button id="liveFocus">Nach vorne</button>
+      <button id="liveMin">Minimieren</button>
+      <button id="liveCloseWin" class="danger">Schließen</button>
+    </div>
+  </div>
+</div>
+<div class="sheet-wrap hidden" id="liveWriter" role="dialog" aria-labelledby="writerTitle">
+  <div class="sheet">
+    <h2 id="writerTitle">Text an den PC senden</h2>
+    <p id="writerTarget"></p>
+    <textarea id="liveInput" maxlength="2048" placeholder="Text eingeben …" autocomplete="off" spellcheck="false"></textarea>
+    <p class="small">Im Editor wird Text am Cursor eingefügt und markierter Text ersetzt. Andere unterstützte Felder hängen den Text an. „Am PC kopieren“ ersetzt die Zwischenablage.</p>
+    <div class="liveRow">
+      <button id="writerCancel">Zurück</button><button id="writerCopy">Am PC kopieren</button>
+      <button class="primary" id="writerSend">Einfügen</button>
+    </div>
   </div>
 </div>
 
@@ -372,7 +565,7 @@ const FS = {
     else show('vLock');
   },
   onLock() { authed = false; resetExchange(); closePin(); askDone(false); stopWake(); liveStop(); if (state && state.paired) show('vLock'); clearLists(); },
-  onBack() { if (!$('askDlg').classList.contains('hidden')) askDone(false); else if (live) liveStop(); },
+  onBack() { if (!$('askDlg').classList.contains('hidden')) askDone(false); else if (!$('liveWriter').classList.contains('hidden')) closeWriter(); else if (live) liveStop(); },
   onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
   onUpdResult(err) {
     if (err) { toast(err, true); updReset(); }
@@ -595,7 +788,7 @@ async function checkUpdate() {
   try {
     const me = await FS.call('version');
     $('verInfo').textContent = 'App-Version ' + me.name + '.';
-    if (me.name.endsWith('-alpha')) return;
+    if (me.name.includes('-alpha')) return;
     const info = await req({ cmd: 'update-info' }, true);
     if (info.code > me.code) {
       $('updText').textContent = 'Neue App-Version ' + info.name + ' ist auf dem PC bereit (du hast ' + me.name + ').';
@@ -638,7 +831,7 @@ function renderApps() {
   const add = (title, arr) => {
     if (!arr.length) return;
     list.append(el('div', 'group', title));
-    arr.slice(0, 300).forEach(a => {
+    arr.forEach(a => {
       const row = el('div', 'row');
       const name = el('div', 'name', a.name);
       const star = el('button', 'star' + (fav.has(a.id) ? ' on' : ''));
@@ -647,7 +840,26 @@ function renderApps() {
       star.onclick = ev => { ev.stopPropagation(); fav.has(a.id) ? fav.delete(a.id) : fav.add(a.id); localStorage.setItem(favKey, JSON.stringify([...fav])); renderApps(); };
       const open = el('button', 'go', 'Öffnen');
       open.onclick = () => action(open, { cmd: 'launch', id: a.id }, '„' + a.name + '“ wird geöffnet');
-      row.append(star, name, open);
+      const actions = el('div','appActions');
+      actions.append(open);
+      if (lastStatus?.live !== false && lastStatus?.permissions?.windows !== false) {
+        const view = el('button','go','+ Live');
+        view.setAttribute('aria-label',a.name + ' öffnen und Fenster auswählen');
+        view.onclick = async () => {
+          const g = generation;
+          const d = await action(view,{cmd:'launch',id:a.id},'Programm gestartet');
+          if (!d || generation !== g || !authed || curTab !== 'pApps') return;
+          $('winSearch').value = '';
+          $('launchHint').textContent = a.name + ' · Wähle das gewünschte Fenster über „Live“.';
+          $('launchHint').classList.remove('hidden');
+          document.querySelector('[data-tab="pWins"]').click();
+          setTimeout(()=>{
+            if (generation === g && authed && curTab === 'pWins' && !live) loadWins();
+          },1800);
+        };
+        actions.append(view);
+      }
+      row.append(star, name, actions);
       list.append(row);
     });
   };
@@ -657,16 +869,27 @@ function renderApps() {
 }
 
 // ---------- windows
+function filterWins() {
+  const query = $('winSearch').value.trim().toLowerCase();
+  for (const row of $('winList').querySelectorAll('.win'))
+    row.classList.toggle('hidden',!row.dataset.filter.includes(query));
+}
+$('winSearch').oninput = filterWins;
+let winRequest = 0;
 async function loadWins() {
+  const request = ++winRequest, g = generation;
   const box = $('winList');
   box.replaceChildren(el('div', 'empty', 'Lade Fenster …'));
   try {
     const w = (await req({ cmd: 'windows' })).windows || [];
+    if (!authed || generation !== g || request !== winRequest) return;
     box.replaceChildren();
     if (!w.length) box.append(el('div', 'empty', 'Am PC ist gerade kein Fenster offen.'));
     w.forEach(x => {
       const d = el('div', 'win');
-      d.append(el('div', 'name', x.title), el('div', 'small', x.app));
+      d.dataset.filter = (x.title+' '+x.app).toLowerCase();
+      const info = [x.app, x.memory ? x.memory + ' MiB im Prozess' : '', x.minimized ? 'Minimiert' : ''];
+      d.append(el('div','name',x.title),el('div','small',info.filter(Boolean).join(' · ')));
       const acts = el('div', 'acts');
       const mk = (label, cmd, msg, confirmText, cls) => {
         const b = el('button', cls || null, label);
@@ -688,7 +911,8 @@ async function loadWins() {
       d.append(acts);
       box.append(d);
     });
-  } catch (e) { box.replaceChildren(el('div', 'empty warn', e.message)); }
+    filterWins();
+  } catch (e) { if (g === generation && request === winRequest) box.replaceChildren(el('div', 'empty warn', e.message)); }
 }
 
 // ---------- live view: the PC sends a small picture of the window, only when it changed
@@ -708,6 +932,9 @@ function liveOpen(win) {
   const maxW = Math.max(480, Math.min(1280, Math.round(Math.max(screen.width, screen.height) * (devicePixelRatio || 1) * 0.6)));
   live = { h: win.h, title: win.title, prev: null, w: Math.min(800, maxW), maxW, run: true, frames: [], gen: 0 };
   $('liveTitle').textContent = win.title;
+  foldPanel(false);
+  setMode(false);
+  $('launchHint').classList.add('hidden');
   $('liveImg').removeAttribute('src');
   zoom(1);
   $('livePause').textContent = 'Pause';
@@ -719,6 +946,7 @@ function liveOpen(win) {
 }
 function liveStop() {
   if (!live) return;
+  endControl(live);
   live.run = false; live = null;
   $('liveDlg').classList.add('hidden');
   $('liveImg').removeAttribute('src');
@@ -728,7 +956,7 @@ function livePause(on) {
   if (!live) return;
   live.run = !on;
   $('livePause').textContent = on ? 'Weiter' : 'Pause';
-  if (on) { liveInfo('Pausiert', false); return; }
+  if (on) { endControl(live); liveInfo('Pausiert', false); return; }
   liveRun(live);
 }
 async function liveRun(sess) {
@@ -736,16 +964,31 @@ async function liveRun(sess) {
   while (live === sess && sess.run && sess.gen === gen) {
     if (document.hidden) { await sleep(500); continue; }
     const t0 = Date.now();
-    let wait = 450;
+    const mode = $('quality').value;
+    const width = mode === 'detail' ? 1600 : mode === 'fast' ? 640 : sess.w;
+    const quality = mode === 'detail' ? 82 : mode === 'fast' ? 45 : 64;
+    let wait = mode === 'detail' ? 550 : mode === 'fast' ? 165 : sess.active ? 230 : 400;
     try {
-      const d = await req({ cmd: 'shot', h: sess.h, w: sess.w, q: 60, prev: sess.prev }, true);
+      if (sess.active && Date.now() >= sess.checkAt) {
+        const token = sess.token;
+        const status = await req({cmd:'interact',action:'status',h:sess.h,token},true);
+        if (live !== sess || sess.gen !== gen || !sess.run) return;
+        if (!status.active && sess.token === token) endControl(sess,'Freigabe beendet.');
+        sess.checkAt = Date.now()+4000;
+      }
+      const d = await req({cmd:'shot',h:sess.h,w:width,q:quality,prev:sess.prev},true);
       if (live !== sess || sess.gen !== gen || !sess.run) return;
       const dt = Date.now() - t0;
       if (d.title) $('liveTitle').textContent = d.title;
-      if (['locked','protected','min','dark'].includes(d.state)) { sess.prev = null; $('liveImg').removeAttribute('src'); }
+      if (['locked','protected','min','dark'].includes(d.state)) {
+        endControl(sess);
+        sess.prev = null; $('liveImg').removeAttribute('src'); zoom(1);
+      }
       if (d.img && d.state === 'ok') {
         $('liveImg').src = 'data:image/jpeg;base64,' + d.img;
         sess.prev = d.id;
+        sess.width = d.w;
+        sess.frames.push(Date.now());
         // slow line or slow phone: smaller pictures; fast: back up to the full size
         if (dt > 1400 && sess.w > 400) sess.w = Math.max(400, Math.round(sess.w * 0.75));
         else if (dt < 500 && sess.w < sess.maxW) sess.w = Math.min(sess.maxW, Math.round(sess.w * 1.15));
@@ -755,10 +998,11 @@ async function liveRun(sess) {
       else if (d.state === 'protected') { liveNote('Dieses Programm schützt seinen Inhalt. Windows gibt kein Bild davon heraus.'); wait = 3000; }
       else if (d.state === 'dark') liveNote('Windows liefert nur ein schwarzes Bild. Manche Programme zeigen ihren Inhalt nur am Bildschirm selbst.');
       else liveNote(null);
-      sess.frames.push(Date.now()); sess.frames = sess.frames.filter(t => Date.now() - t < 5000);
-      liveInfo('Live · ' + (sess.frames.length / 5).toFixed(1).replace('.', ',') + ' pro Sekunde', true);
+      sess.frames = sess.frames.filter(t => Date.now() - t < 5000);
+      liveInfo((sess.width ? sess.width+' px · ' : '') + dt+' ms · ' + (sess.frames.length/5).toFixed(1).replace('.',',')+' Bilder/s',true);
     } catch (e) {
       if (live !== sess || sess.gen !== gen) return;
+      endControl(sess); zoom(1);
       sess.prev = null; $('liveImg').removeAttribute('src');
       if (e.needAuth) {
         sess.run = false;
@@ -807,7 +1051,88 @@ async function nativeCall(method,args={}) {
 }
 function bind(id, fn) { $(id).onclick = () => Promise.resolve().then(fn).catch(failure); }
 const profileSymbols = {desktop:'▣',laptop:'▱',server:'▤',game:'✦'};
+// Store the display mode separately so existing profiles retain their original accent.
+const themePresets = [
+  ['Eisblau', '#7DD3FC'], ['Minze', '#52DBC3'], ['Limette', '#86EFAC'],
+  ['Honig', '#FFBF54'], ['Koralle', '#EF4444'], ['Lavendel', '#C4B5FD']
+];
+let themeMode = 'night';
+function themeColor() {
+  const hex = $('profileColor').value.trim().replace(/^#/, '').toUpperCase();
+  return /^[0-9A-F]{6}$/.test(hex) ? '#' + hex : null;
+}
+function themeRGB(hex) {
+  return hex.slice(1).match(/../g).map(pair => parseInt(pair,16));
+}
+function themeLuminance(rgb) {
+  const [r,g,b] = rgb.map(n => {
+    const c = n / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+function paintTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = themeMode;
+  for (const b of $('appearance').querySelectorAll('[data-mode]')) {
+    b.setAttribute('aria-pressed',String(b.dataset.mode === themeMode));
+  }
+  const color = themeColor();
+  for (const b of $('swatches').children) {
+    b.setAttribute('aria-pressed',String(b.dataset.color === color));
+  }
+  $('colorError').classList.toggle('hidden',!!color);
+  $('profileColor').setAttribute('aria-invalid',String(!color));
+  const day = themeMode === 'day';
+  const raw = themeRGB(color || '#52DBC3');
+  // Keep the chosen hex intact. Adjust the visible accent for readable text on both surfaces.
+  const mix = (target,amount) => raw.map(n => Math.round(n + (target-n) * amount));
+  let ink = raw;
+  for (let i=1; i<=20; i++) {
+    const lightness = themeLuminance(ink);
+    if (day ? lightness <= .105 : lightness >= .41) break;
+    ink = mix(day ? 0 : 255,i/20);
+  }
+  root.style.setProperty('--accent','rgb(' + ink.join(',') + ')');
+  root.style.setProperty('--glow','rgba(' + ink.join(',') + ',.22)');
+  root.style.setProperty('--tint','rgba(' + ink.join(',') + ',.09)');
+}
+function applyProfileTheme(p) {
+  const stored = p && localStorage.getItem('theme.' + p.id);
+  themeMode = ['day','oled'].includes(stored) ? stored : 'night';
+  $('profileColor').value = p && p.color || '#52DBC3';
+  paintTheme();
+}
+function saveProfileTheme() {
+  if (state && state.profile) localStorage.setItem('theme.' + state.profile,themeMode);
+}
+for (const [label,color] of themePresets) {
+  const b = el('button');
+  b.type = 'button';
+  b.dataset.color = color;
+  b.setAttribute('aria-label',label);
+  b.style.setProperty('--sample',color);
+  b.style.setProperty('--tick',themeLuminance(themeRGB(color)) > .18 ? '#000' : '#fff');
+  b.onclick = () => { $('profileColor').value = color; paintTheme(); };
+  $('swatches').append(b);
+}
+for (const b of $('appearance').querySelectorAll('[data-mode]')) {
+  b.onclick = () => { themeMode = b.dataset.mode; paintTheme(); };
+}
+$('profileColor').oninput = paintTheme;
+$('saveProfile').addEventListener('click',e => {
+  const color = themeColor();
+  if (color) $('profileColor').value = color;
+  else {
+    e.stopImmediatePropagation();
+    $('profileColor').focus();
+    paintTheme();
+  }
+},true);
+applyProfileTheme(null);
+
 function renderProfiles() {
+  if (!state.paired) applyProfileTheme(null);
   $('profiles').replaceChildren();
   $('pairCancel').classList.toggle('hidden',!state.paired);
   $('wearToggle').textContent = state.wear ? 'Sperrhinweis entfernen' : 'Sperrhinweis anzeigen';
@@ -821,7 +1146,7 @@ function renderProfiles() {
     });
     if (p.id === state.profile) {
       b.className = 'selected';
-      document.documentElement.style.setProperty('--accent',p.color);
+      applyProfileTheme(p);
       $('profileName').value = p.label;
       $('profileIcon').value = p.icon;
       $('profileColor').value = p.color;
@@ -830,6 +1155,7 @@ function renderProfiles() {
 }
 bind('saveProfile',async () => {
   await nativeCall('profile.edit',{label:$('profileName').value,icon:$('profileIcon').value,color:$('profileColor').value});
+  saveProfileTheme();
   state = await nativeCall('state'); renderProfiles(); toast('Profil gespeichert');
 });
 function addPc() {
@@ -890,7 +1216,131 @@ function zoom(x) {
   $('liveBox').classList.toggle('zoom',scale>1);
   $('liveImg').style.width = scale>1 ? scale*100+'%' : '';
 }
-$('liveImg').onclick = () => zoom(scale > 1 ? 1 : 2);
+let markerTimer;
+function closeWriter() {
+  $('liveInput').value = '';
+  $('liveWriter').classList.add('hidden');
+}
+function setMode(tap, message) {
+  const active = !!(live && live.active);
+  if (live) live.tap = active && tap;
+  $('liveBox').classList.toggle('controlling',active && tap);
+  $('livePan').setAttribute('aria-pressed',String(!active || !tap));
+  $('liveTap').setAttribute('aria-pressed',String(active && tap));
+  $('liveControl').setAttribute('aria-pressed',String(active));
+  $('liveControl').textContent = active ? 'Beenden' : live && live.pending ? 'Abbrechen' : 'Bedienen';
+  for (const id of ['liveTap','liveType','liveUp','liveDown']) $(id).disabled = !active;
+  $('liveStatus').textContent = message || (active && tap ?
+    'Bedienung aktiv · Tippe auf ein Feld oder eine Schaltfläche.' :
+    'Mit zwei Fingern zoomen oder zum Vergrößern tippen.');
+}
+function endControl(sess, message) {
+  const token = sess.token;
+  sess.active = false;
+  sess.pending = false;
+  sess.token = null;
+  if (token) req({cmd:'interact',action:'stop',h:sess.h,token},true).catch(()=>{});
+  if (live !== sess) return;
+  closeWriter();
+  $('liveMarker').classList.add('hidden');
+  setMode(false,message);
+}
+async function requestControl() {
+  const sess = live;
+  if (!sess) return;
+  if (sess.active || sess.pending) { endControl(sess); return; }
+  if (!sess.run || !sess.prev) throw new Error('Zuerst ein aktuelles Fensterbild anzeigen.');
+  if (!lastStatus?.permissions?.interact)
+    throw new Error('Am PC unter Rechte „Fenster steuern“, „Live-Ansicht“ und „Live-Bedienung“ aktivieren. Dann Status aktualisieren.');
+  sess.pending = true;
+  setMode(false,'Bitte das Fenster am PC freigeben …');
+  try {
+    let r = await req({cmd:'interact',action:'request',h:sess.h},true);
+    if (sess !== live || !sess.pending) {
+      if (r.token) req({cmd:'interact',action:'stop',h:sess.h,token:r.token},true).catch(()=>{});
+      return;
+    }
+    const token = sess.token = r.token;
+    while (!r.active && sess.pending && live === sess) {
+      await sleep(900);
+      if (live !== sess || !sess.pending || sess.token !== token) return;
+      r = await req({cmd:'interact',action:'status',h:sess.h,token},true);
+    }
+    if (!sess.pending || sess.token !== token || live !== sess) return;
+    sess.pending = false;
+    sess.active = true;
+    sess.checkAt = Date.now()+4000;
+    setMode(true);
+  } catch (e) {
+    if (live === sess) endControl(sess,e.message);
+    throw e;
+  }
+}
+async function interact(action,extra={}) {
+  const sess = live;
+  if (!sess || !sess.active || !sess.run || !sess.prev || sess.sending || document.hidden) return;
+  sess.sending = true;
+  try {
+    const d = await req({cmd:'interact',action,h:sess.h,token:sess.token,...extra},true);
+    if (live !== sess || !sess.active) return;
+    if (d.msg) toast(d.msg);
+    return true;
+  } finally { sess.sending = false; }
+}
+function foldPanel(fold) {
+  $('livePanel').classList.toggle('folded',fold);
+  $('liveDlg').classList.toggle('expanded',fold);
+  $('liveFold').textContent = fold ? 'Menü' : 'Bild';
+  $('liveFold').setAttribute('aria-expanded',String(!fold));
+}
+bind('liveFold',()=>foldPanel(!$('livePanel').classList.contains('folded')));
+bind('liveControl',requestControl);
+bind('livePan',()=>setMode(false));
+bind('liveTap',()=>setMode(true));
+bind('liveUp',()=>interact('up'));
+bind('liveDown',()=>interact('down'));
+bind('liveFit',()=>zoom(1));
+bind('liveType',()=>{
+  if (!live?.active) return;
+  $('writerTarget').textContent = live.title;
+  $('liveWriter').classList.remove('hidden');
+  $('liveInput').focus();
+});
+bind('writerCancel',closeWriter);
+for (const [id,action] of [['writerSend','text'],['writerCopy','copy']]) bind(id,async()=>{
+  const text = $('liveInput').value;
+  if (!text) return;
+  if (await interact(action,{text})) closeWriter();
+});
+function imagePosition(event,box) {
+  if (!box.width || !box.height) return null;
+  const x = Math.round(10000*(event.clientX-box.left)/box.width);
+  const y = Math.round(10000*(event.clientY-box.top)/box.height);
+  return x<0 || y<0 || x>10000 || y>10000 ? null : {x,y};
+}
+$('liveImg').onclick = e => {
+  if (!live || !live.run || Date.now() < suppressTap) return;
+  if (!live.tap) { zoom(scale > 1 ? 1 : 2); return; }
+  const pos = imagePosition(e,$('liveImg').getBoundingClientRect());
+  if (!pos) return;
+  const marker = $('liveMarker');
+  marker.style.left = e.clientX+'px';
+  marker.style.top = e.clientY+'px';
+  marker.classList.remove('hidden');
+  clearTimeout(markerTimer);
+  markerTimer = setTimeout(()=>marker.classList.add('hidden'),420);
+  interact('tap',pos).catch(failure);
+};
+let suppressTap = 0;
+$('liveBox').addEventListener('touchend',()=>{
+  if (pinch) suppressTap = Date.now()+500;
+  pinch = 0;
+});
+$('quality').onchange = () => {
+  if (live) { live.prev = null; live.frames = []; }
+  localStorage.setItem('quality',$('quality').value);
+};
+$('quality').value = localStorage.getItem('quality') || 'auto';
 $('liveBox').addEventListener('touchstart',e => { if (e.touches.length === 2) pinch = distance(e.touches)/scale; });
 $('liveBox').addEventListener('touchmove',e => {
   if (pinch && e.touches.length === 2) { e.preventDefault(); zoom(distance(e.touches)/pinch); }
@@ -905,6 +1355,9 @@ function resetExchange() {
   generation++;
   if (task) task.cancel = true;
   directory = null; entries = []; removed = []; marks = [];
+  $('launchHint').textContent = '';
+  $('launchHint').classList.add('hidden');
+  $('winSearch').value = '';
   for (const id of ['listing','bookmarks','choice','transfer','readout','where']) $(id).replaceChildren();
   $('newName').value = $('filterFile').value = '';
   $('undo').disabled = true; $('progress').value = 0; zoom(1);
@@ -1002,7 +1455,9 @@ async function transfer(upload,source) {
   $('transfer').textContent = 'Prüfe Auswahl …';
   try {
     const {files,dest,revision} = await inspectSelection();
-    if (upload) job.queue = files.filter(f=>supported.test(f.path)).map(f=>({...f,path:joinPath(base,f.path)}));
+    const filter = $('uploadFilter').value === 'photos' ? /\.(png|jpe?g|gif|webp|heic)$/i : supported;
+    const conflict = $('conflict').value;
+    if (upload) job.queue = files.filter(f=>filter.test(f.path)).map(f=>({...f,path:joinPath(base,f.path)}));
     else {
       if (!dest) throw new Error('Erst einen Zielordner auf dem Handy wählen.');
       await collect(job,source.path,source.item.name,source.item);
@@ -1013,9 +1468,9 @@ async function transfer(upload,source) {
     await checkpoint(job);
     if (!await ask(upload ? 'An ' + (state.pc || $('pcName').textContent) + ' senden?' : 'Auf dem Handy speichern?',
       queue.length + ' Dateien · ' + (queue.some(f=>f.size<0) ? 'Größe unbekannt' : bytes(total)) +
-      (skipped ? ' · ' + skipped + ' nicht unterstützte übersprungen' : '') + ' · ' + queue.slice(0,3).map(f=>f.path).join(', ') +
+      (skipped ? ' · ' + skipped + ' ausgefiltert' : '') + ' · ' + queue.slice(0,3).map(f=>f.path).join(', ') +
       (queue.length>3 ? ' …' : ''),upload?'Senden':'Speichern')) throw new Error('Abgebrochen.');
-    let sent = 0;
+    let sent = 0, duplicates = 0;
     for (const [i,f] of queue.entries()) {
       job.pending = upload ? f.path : null;
       let offset = 0, done = false;
@@ -1024,14 +1479,21 @@ async function transfer(upload,source) {
         const block = upload ? await nativeCall('share.read',{revision,id:f.id,offset}) : await share('get',f.path,{offset});
         await checkpoint(job);
         const part = {data:block.data,done:block.done,offset};
-        const r = upload ? await share('put',f.path,part) : await nativeCall('share.write',{...part,revision,path:f.local});
+        const r = upload ? await share('put',f.path,{...part,conflict}) : await nativeCall('share.write',{...part,revision,path:f.local});
+        if (upload && r.skipped) {
+          duplicates++;
+          await nativeCall('share.cancel');
+          break;
+        }
+        if (upload && r.path) job.pending = f.path = r.path;
         sent += r.offset-offset; offset = r.offset; done = block.done;
         $('progress').value = total ? Math.min(1,sent/total) : (i+Number(done))/queue.length;
         $('transfer').textContent = (i+1) + ' / ' + queue.length + ' · ' + bytes(sent) + '\n' + f.path;
       } while (!done);
       job.pending = null;
     }
-    $('transfer').textContent = queue.length + ' Dateien übertragen · ' + bytes(sent);
+    $('transfer').textContent = (queue.length - duplicates) + ' Dateien übertragen · ' + bytes(sent) +
+      (duplicates ? ' · ' + duplicates + ' übersprungen' : '');
     $('progress').value = 1;
     if (localStorage.getItem('notify')) FS.call('notice',{title:'FernSperre',text:$('transfer').textContent});
     if (upload) await browse(base);
@@ -1054,6 +1516,7 @@ function clearLists() { $('appList').replaceChildren(); $('winList').replaceChil
 let curTab = 'pPc';
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
   curTab = b.dataset.tab;
+  if (curTab !== 'pWins') $('launchHint').classList.add('hidden');
   document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === b));
   ['pPc', 'pApps', 'pWins', 'pFiles', 'pTools', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
   if (curTab === 'pFiles') inspectSelection().catch(failure);

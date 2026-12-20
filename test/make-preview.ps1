@@ -3,12 +3,16 @@
 # live (Live-Ansicht eines Fensters), offline (PC unbekannt), aus (PC aus, Starten moeglich), startet (Startsignal gesendet, PC meldet sich nach 7 s)
 $root = Split-Path $PSScriptRoot -Parent
 $html = [IO.File]::ReadAllText("$root\android\app\src\main\assets\index.html")
-# ASCII only below (JS \u escapes), so Windows PowerShell 5.1 reads this file correctly
+# Extra preview modes: dashboard, colors, catalog, remote, typing, live-tools.
 $mock = @'
 <script>
 (function(){ const m = {}; Object.defineProperty(window, 'localStorage', { value: { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } } });
 window.__errs = []; window.__sent = []; window.confirm = () => false; window.addEventListener('error', e => window.__errs.push(e.message));
 const mode = location.hash.slice(1) || 'main';
+const profiles = [{id:'home',label:'Studio',icon:'desktop',color:'#52DBC3'},
+  {id:'mobile',label:'Notebook',icon:'laptop',color:'#7DD3FC'}];
+if (mode==='colors') { m['theme.home']='day'; profiles[0].color='#C4B5FD'; }
+if (mode==='catalog') { m['theme.home']='oled'; profiles[0].color='#FFBF54'; }
 window.__st = { pc: 'MEIN-PC', locked: mode === 'gesperrt' || mode === 'pin',unlock: true, remote: true, agent: true };
 window.__upd = mode === 'update' ? 12 : 11; window.__off = ['offline', 'aus', 'startet'].includes(mode); window.__boot = 0;
 window.__pw = mode === 'countdown' ? 'shutdown' : null;
@@ -38,7 +42,50 @@ window.FSN = { call(id, m, arg) { const reply = r => setTimeout(() => FS.cb(id, 
     if (p.cmd === 'windows') return data({ windows: [{h:1,title:'Discord',app:'Discord'},{h:2,title:'FernSperre \u2013 Mozilla Firefox',app:'Firefox'},{h:3,title:'Spotify Premium',app:'Spotify'},{h:4,title:'Unbenannt \u2013 Editor',app:'Editor'}] });
     return data({ msg: 'ok' }); }
   reply({ ok: true }); } };
+const baseCall = FSN.call.bind(FSN);
+FSN.call = (id,method,arg) => {
+  const reply = r => setTimeout(()=>FS.cb(id,JSON.stringify(r)),30);
+  const data = d => reply({ok:true,data:JSON.stringify({ok:true,...d})});
+  if (method==='state' && ['dashboard','colors','catalog','remote','typing','live-tools'].includes(mode))
+    return reply({ok:true,paired:true,authed:true,secure:true,pc:'Studio',name:'Pixel',hosts:['192.168.1.20'],profile:'home',profiles});
+  if (method==='req') {
+    const p = JSON.parse(arg);
+    if (p.cmd==='interact') return data({active:true,token:'preview'});
+    if (p.cmd==='tools' && p.action==='metrics')
+      return data({cpu:18,gpu:24,ram:42,ramUsed:13.4,ramTotal:32,down:480,up:35,disks:[{drive:'C:',free:162,total:512}]});
+    if (p.cmd==='shot' && ['remote','typing'].includes(mode)) {
+      if (p.prev) return data({state:'same',id:p.prev});
+      const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+      canvas.width=900; canvas.height=680;
+      ctx.fillStyle='#f8fafc'; ctx.fillRect(0,0,900,680);
+      ctx.fillStyle='#e3eaf0'; ctx.fillRect(0,0,900,66);
+      ctx.fillStyle='#263647'; ctx.font='25px system-ui'; ctx.fillText('Wochenende.txt    \u2014    Editor',28,42);
+      ctx.fillText('\u2013       \u25a1       \u00d7',748,42);
+      ctx.font='bold 44px system-ui'; ctx.fillText('Tour am Samstag',60,174);
+      ctx.font='32px system-ui';
+      ['09:00   Treffpunkt am Bahnhof','10:15   Wanderung zum See','12:30   Picknick am Ufer','16:00   R\u00fcckfahrt'].forEach((t,i)=>ctx.fillText(t,60,264+68*i));
+      ctx.fillStyle='#0a8279'; ctx.fillRect(60,540,4,43);
+      return data({state:'ok',id:'demo',title:'Wochenende.txt \u2014 Editor',img:canvas.toDataURL('image/jpeg',.95).split(',')[1],w:900,h:680});
+    }
+  }
+  baseCall(id,method,arg);
+};
 window.addEventListener('load', () => setTimeout(() => {
+  if (['dashboard','colors','catalog','remote','typing','live-tools'].includes(mode)) {
+    window.__st.pc='Studio';
+    window.__st.permissions={interact:true,windows:true,live:true};
+    setStatus(window.__st);
+    const page={colors:'pSet',catalog:'pApps','live-tools':'pTools'}[mode];
+    if (page) document.querySelector('[data-tab='+page+']').click();
+    if (mode==='live-tools') tool('metrics');
+    if (mode==='remote'||mode==='typing') {
+      liveOpen({h:4,title:'Wochenende.txt \u2014 Editor'});
+      setTimeout(async()=>{
+        await requestControl();
+        if (mode==='typing') { $('liveType').click(); setTimeout(()=>{ $('liveInput').value='Regenjacke und Wasser mitnehmen.'; },50); }
+      },180);
+    }
+  }
   const tab = { programme: 'pApps', fenster: 'pWins', einstellungen: 'pSet', live: 'pWins' }[mode];
   if (tab) document.querySelector('[data-tab=' + tab + ']').click();
   if (mode === 'pin') document.getElementById('btnMain').click();

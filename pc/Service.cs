@@ -183,7 +183,7 @@ namespace FernSperre
                     var r = Msg.Read(a.Pipe, timeoutMs);
                     if (r == null) throw new IOException("keine Antwort");
                     var result = Json.Read(r);
-                    if (req.Str("op") != "tools" && req.Str("op") != "share") return result;
+                    if (req.Str("op") != "tools" && req.Str("op") != "share" && req.Str("op") != "interact") return result;
                     // Consent can take time. Revalidate the original service payload, never the agent's reply.
                     if (result.Bool("checkAccess") != true)
                         return result.Bool("ok") == false ? result : Json.Err("Freigabe fehlt.");

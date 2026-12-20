@@ -8,7 +8,7 @@ namespace FernSperre
     static class Access
     {
         static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "live" };
-        public static readonly string[] Names = Legacy.Concat(new[] { "tools", "share" }).ToArray();
+        public static readonly string[] Names = Legacy.Concat(new[] { "tools", "share", "interact" }).ToArray();
 
         public static void Guest(Device d, long now)
         {
@@ -46,6 +46,7 @@ namespace FernSperre
                 case "launch": case "apps": return Granted(d, "apps");
                 case "windows": case "focus": case "minimize": case "close": return Granted(d, "windows");
                 case "shot": return Granted(d, "live") && !Store.S.LiveOff;
+                case "interact": return Granted(d, "interact") && Granted(d, "windows") && Granted(d, "live") && !Store.S.LiveOff;
                 default: return false;
             }
         }
@@ -61,7 +62,7 @@ namespace FernSperre
             long now = K.NowMs();
             if (Store.S.AccessVersion != req.Str("accessVersion") || (req.Long("deadline") ?? 0) <= now) return false;
             string op = req.Str("op");
-            if ((op == "tools" || op == "share" || op == "shot") && locked != false) return false;
+            if ((op == "tools" || op == "share" || op == "shot" || op == "interact") && locked != false) return false;
             var d = Store.S.Devices.FirstOrDefault(x => x.Id == req.Str("deviceId"));
             return d != null && Allowed(d, op, now);
         }

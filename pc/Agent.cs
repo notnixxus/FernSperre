@@ -55,7 +55,9 @@ namespace FernSperre
                         return LockWorkStation() ? Json.Ok() : Json.Err("Sperren fehlgeschlagen.");
                     case "apps": return Json.Ok("apps", Apps().Select(a => Json.Obj("id", a.Id, "name", a.Name)).ToList());
                     case "launch": return Launch(r.Str("id"));
-                    case "windows": return Json.Ok("windows", Windows().Select(w => Json.Obj("h", w.H, "title", w.Title, "app", w.App)).ToList());
+                    case "windows":
+                        return Json.Ok("windows", Windows().Select(w => Json.Obj("h", w.H, "title", w.Title,
+                            "app", w.App, "memory", w.Memory, "minimized", w.Minimized)).ToList());
                     case "focus":
                     case "minimize":
                     case "close": return WindowOp(r.Str("op"), r.Long("h") ?? 0);
@@ -67,7 +69,41 @@ namespace FernSperre
         }
 
         // ---------------- apps (everything in the start menu, incl. store apps)
-        public class App { public string Id, Name, Path; }
+        public class App { public string Id, Name, Path, Digest; }
+        static readonly List<App> extra = new List<App>();
+
+        static string Digest(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            using (var hash = SHA256.Create()) return Crypto.Hex(hash.ComputeHash(stream));
+        }
+
+        public static void ChooseApp()
+        {
+            using (var picker = new OpenFileDialog { Filter = "Windows-Programm (*.exe)|*.exe", CheckFileExists = true })
+            {
+                if (picker.ShowDialog() != DialogResult.OK) return;
+                string path = picker.FileName, name = Path.GetFileNameWithoutExtension(path);
+                try
+                {
+                    if (!Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+                        new DriveInfo(Path.GetPathRoot(path)).DriveType != DriveType.Fixed ||
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException();
+                    if (MessageBox.Show(path + Environment.NewLine + "Für alle Handys mit Programmrecht bis zum Ende der PC-Sitzung freigeben?",
+                        "Programm freigeben", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    var app = new App { Id = IdOf("local:" + path), Name = name, Path = path, Digest = Digest(path) };
+                    lock (extra)
+                    {
+                        extra.RemoveAll(x => x.Id == app.Id);
+                        extra.Add(app);
+                    }
+                }
+                catch { MessageBox.Show("Bitte eine lokale EXE auf einer Festplatte auswählen.", "FernSperre"); }
+            }
+        }
+
+        public static void ClearApps() { lock (extra) extra.Clear(); }
 
         static string IdOf(string path)
         {
@@ -95,6 +131,7 @@ namespace FernSperre
                         if (low.Contains("uninstall") || low.Contains("deinstall")) continue;
                         list.Add(new App { Id = IdOf(path), Name = name, Path = path });
                     }
+                    lock (extra) list.AddRange(extra);
                     result = list.GroupBy(a => a.Id).Select(g => g.First())
                                  .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
                 }
@@ -113,12 +150,25 @@ namespace FernSperre
             var app = Apps().FirstOrDefault(a => a.Id == id);
             if (app == null) return Json.Err("Programm nicht gefunden.");
             if (TestMode) return Json.Ok("name", app.Name, "msg", "Test: würde öffnen");
+            if (app.Digest != null)
+            {
+                using (var file = File.OpenRead(app.Path))
+                {
+                    if (app.Digest != Digest(app.Path)) return Json.Err("Programm geändert. Bitte am PC neu freigeben.");
+                    lock (extra)
+                    {
+                        if (!extra.Contains(app)) return Json.Err("Freigabe beendet.");
+                        Process.Start(new ProcessStartInfo(app.Path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app.Path) });
+                    }
+                }
+                return Json.Ok("name",app.Name);
+            }
             Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + app.Path + "\"") { UseShellExecute = false });
             return Json.Ok("name", app.Name);
         }
 
         // ---------------- windows
-        public class Win { public long H; public string Title, App; }
+        public class Win { public long H, Memory; public string Title, App; public bool Minimized; }
 
         public static List<Win> Windows()
         {
@@ -138,9 +188,18 @@ namespace FernSperre
                 GetWindowThreadProcessId(h, out pid);
                 if (pid == self) return true;
                 string app = "";
-                try { app = Process.GetProcessById((int)pid).ProcessName; } catch { }
+                long memory = 0;
+                try
+                {
+                    using (var process = Process.GetProcessById((int)pid))
+                    {
+                        app = process.ProcessName;
+                        memory = process.WorkingSet64 / 1048576;
+                    }
+                }
+                catch { }
                 if (app.Equals("TextInputHost", StringComparison.OrdinalIgnoreCase)) return true;
-                list.Add(new Win { H = h.ToInt64(), Title = sb.ToString(), App = app });
+                list.Add(new Win { H = h.ToInt64(), Title = sb.ToString(), App = app, Memory = memory, Minimized = IsIconic(h) });
                 return true;
             }, IntPtr.Zero);
             return list;
@@ -290,6 +349,9 @@ namespace FernSperre
             var head = new ToolStripMenuItem("FernSperre – Fernsteuerung bereit") { Enabled = false };
             menu.Items.Add(head);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Programm freigeben…", null, (s,e) => AgentOps.ChooseApp());
+            menu.Items.Add("Zusätzliche Programme entfernen", null, (s,e) => AgentOps.ClearApps());
+            menu.Items.Add("Freigabe beenden", null, (s,e) => session.Stop());
             menu.Items.Add("Verwaltung öffnen (Admin)…", null, (s, e) => Program.OpenAdmin());
             icon = new NotifyIcon
             {
@@ -327,7 +389,7 @@ namespace FernSperre
                                 ui.Post(_ => icon.ShowBalloonTip(6000, "FernSperre", text, ToolTipIcon.Info), null);
                                 res = Json.Ok();
                             }
-                            else if (req.Str("op") == "tools" || req.Str("op") == "share")
+                            else if (req.Str("op") == "tools" || req.Str("op") == "share" || req.Str("op") == "interact")
                                 res = session.Dispatch(ui, p, req);
                             else res = AgentOps.Handle(req);
                             Msg.Write(p, Json.Write(res));

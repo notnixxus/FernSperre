@@ -61,6 +61,20 @@ namespace FernSperre
         {
             Set();
             var s = Run("status");
+            Check(!Access.Allowed(phone, "interact", K.NowMs()), "legacy client needs a separate interaction grant");
+            Set(new[] { "interact", "windows" });
+            Check(!Access.Allowed(phone, "interact", K.NowMs()), "interaction needs live permission");
+            Set(new[] { "interact", "windows", "live" });
+            Check(Access.Allowed(phone, "interact", K.NowMs()), "opt-in interaction");
+            Store.S.LiveOff = true;
+            Check(!Access.Allowed(phone, "interact", K.NowMs()), "global live stop covers interaction");
+            Store.S.LiveOff = false;
+            host.Session = true;
+            Check(!Run("interact", "action", "request", "h", 1).ContainsKey("data"), "locked desktop rejects interaction");
+            host.Session = false;
+            Check(Run("interact", "action", "request", "h", 1).ContainsKey("data"), "authorized interaction reaches agent");
+            Check(!Run("interact", "action", "keys", "h", 1).ContainsKey("data"), "reject arbitrary keys");
+            Set();
             Check(s.Bool("tools") == false && s.Bool("share") == false && Run("apps").Bool("ok") == true,
                 "legacy clients keep apps without new grants");
             Check(Run("tools", "action", "metrics").Bool("ok") == false && Run("share", "action", "list").Bool("ok") == false,

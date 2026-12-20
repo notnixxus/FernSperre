@@ -19,6 +19,12 @@ namespace FernSperre
                 Assert(share.Call(Json.Obj("action","get","path","Doc.txt","offset",0)).Str("data") == "aGVsbG8=");
                 Assert(share.Call(Json.Obj("action","put","path","Doc.txt","offset",0,"data","SGk=","done",true)).Bool("ok") == false);
                 Assert(File.ReadAllText(Path.Combine(root,"Doc.txt")) == "hello");
+                Assert(share.Call(Json.Obj("action","put","path","Doc.txt","offset",0,"conflict","skip","data","SGk=","done",true)).Bool("skipped")==true);
+                var copy = share.Call(Json.Obj("action","put","path","Doc.txt","offset",0,"conflict","version","data","SGk=","done",false));
+                Assert(copy.Str("path") == "Doc (2).txt");
+                Assert(share.Call(Json.Obj("action","put","path",copy.Str("path"),"offset",2,"data","IQ==","done",true)).Bool("ok")==true);
+                Assert(File.ReadAllText(Path.Combine(root,"Doc (2).txt"))=="Hi!");
+                Assert(File.ReadAllText(Path.Combine(root,"Doc.txt"))=="hello");
                 Assert(share.Call(Json.Obj("action","put","path","Sub/n.txt","offset",0,"data","SGk=","done",false)).Bool("ok")==true);
                 Assert(!File.Exists(Path.Combine(root,"Sub","n.txt")));
                 Assert(share.Call(Json.Obj("action","put","path","Sub/n.txt","offset",3,"data","IQ==","done",true)).Bool("ok")==false);

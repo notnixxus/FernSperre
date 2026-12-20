@@ -549,6 +549,7 @@ namespace FernSperre
                         rights["live"] &= !Store.S.LiveOff;
                         rights["tools"] &= locked == false && agent;
                         rights["share"] &= locked == false && agent;
+                        rights["interact"] &= rights["live"] && rights["windows"] && locked == false && agent;
                         return Json.Ok("pc", Environment.MachineName, "locked", locked, "agent", agent,
                             "unlock", rights["unlock"], "remote", true, "device", dev.Name, "power", pk, "powerIn", left,
                             "wake", wake, "live", rights["live"], "tools", rights["tools"], "share", rights["share"],
@@ -571,7 +572,9 @@ namespace FernSperre
 
                 case "tools":
                 case "share":
+                case "interact":
                 {
+                    if (cmd == "interact" && !WindowControl.Valid(req)) return Json.Err("Ungültige Eingabe.");
                     if (!host.AgentAvailable || host.Locked() != false) return Json.Err("Bitte zuerst den PC entsperren.");
                     if (string.IsNullOrWhiteSpace(req.Str("action"))) return Json.Err("Aktion fehlt.");
                     var payload = new Dictionary<string, object>(req);

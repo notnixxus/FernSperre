@@ -106,6 +106,22 @@ namespace FernSperre
                         if (offset < 0 || bytes.Length > 24576 || written + bytes.Length > Limit || received.Count >= 1000)
                             return Json.Err("Übertragungslimit erreicht.");
                         string dst = Resolve(path,true,true);
+                        if (offset == 0 && File.Exists(dst))
+                        {
+                            if (r.Str("conflict") == "skip") return Json.Ok("skipped",true);
+                            if (r.Str("conflict") == "version")
+                            {
+                                string ext = Path.GetExtension(path);
+                                string stem = path.Substring(0,path.Length-ext.Length);
+                                for (int n = 2; n <= 1000; n++)
+                                {
+                                    path = stem + " (" + n + ")" + ext;
+                                    dst = Resolve(path,true,true);
+                                    if (!File.Exists(dst) && !pending.ContainsKey(dst)) break;
+                                }
+                                if (pending.ContainsKey(dst)) throw new IOException();
+                            }
+                        }
                         if (File.Exists(dst) || Directory.Exists(dst)) return Json.Err("Ziel existiert bereits.");
                         string tmp;
                         if (!pending.TryGetValue(dst,out tmp))
@@ -130,7 +146,7 @@ namespace FernSperre
                             received.Add(dst);
                             pending.Remove(dst);
                         }
-                        return Json.Ok("offset",offset + bytes.Length);
+                        return Json.Ok("offset",offset + bytes.Length,"path",path);
                     }
                     if (op == "restore")
                     {

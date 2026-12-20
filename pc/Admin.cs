@@ -300,10 +300,10 @@ namespace FernSperre
                 var permissions = (Dictionary<string, object>)d["permissions"];
                 int y;
                 using (var f = Sheet("Geräterechte", d.Str("name") + "  ·  ID " + id +
-                    "\nGlobale Sperren haben Vorrang. Werkzeuge und Dateifreigabe brauchen zusätzlich deine Zustimmung am entsperrten PC.", out y))
+                    "\nLive-Bedienung braucht Fenstersteuerung und Live-Ansicht. Bedienung, Werkzeuge und Dateien am PC bestätigen.", out y))
                 {
                     var labels = new[] { "PC sperren", "PC entsperren", "Neustart / Aus", "Programme", "Fenster steuern",
-                        "Live-Ansicht", "Werkzeuge", "Dateifreigabe" };
+                        "Live-Ansicht", "Werkzeuge", "Dateifreigabe", "Live-Bedienung" };
                     var checks = new Dictionary<string, Toggle>();
                     for (int i = 0; i < Access.Names.Length; i++)
                     {
@@ -312,7 +312,7 @@ namespace FernSperre
                         toggle.Checked = permissions.Bool(name) == true;
                         checks.Add(name, toggle);
                     }
-                    y += 156;
+                    y += 192;
                     long until = d.Long("guestUntil") ?? 0;
                     string current = until == 0 ? "Unbefristet" : "Gast bis " +
                         new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(until).ToLocalTime().ToString("dd.MM. HH:mm");
