@@ -120,7 +120,7 @@ if (Test-Path "$release\FernSperre.apk") {
 }
 
 $refs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.ServiceProcess',
-        'System.Web.Extensions','System.Security','Microsoft.CSharp' | ForEach-Object { "/r:$ref\$_.dll" }
+        'System.Web.Extensions','System.Security','System.Management','Microsoft.CSharp' | ForEach-Object { "/r:$ref\$_.dll" }
 $exe = "$obj\FernSperre.exe"
 & $csc /nologo /noconfig /nostdlib+ /target:winexe /platform:x64 /optimize+ /langversion:latest /utf8output `
     "/out:$exe" "/win32icon:$obj\FernSperre.ico" "/win32manifest:$obj\app.manifest" `

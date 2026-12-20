@@ -7,19 +7,23 @@ namespace FernSperre
     // Callers hold Store.L when inspecting or changing the policy.
     static class Access
     {
-        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "live" };
+        // what phones paired before rights existed may do; tools and share always need consent at the PC on top
+        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "control", "media", "system" };
         public static readonly string[] Names = Legacy.Concat(new[] { "tools", "share" }).ToArray();
 
-        public static void Guest(Device d, long now)
+        /// Guest: chosen rights (never unlock), ends after `hours` (0 = 1 day at most, guests always end) and after 10 idle minutes.
+        public static void Guest(Device d, long now, IEnumerable<string> rights, int hours)
         {
-            d.Rights = new[] { "lock" };
-            d.GuestUntil = now + 30 * 60000;
-            d.IdleMinutes = 10;
+            d.Guest = true;
+            d.Rights = (rights ?? Perm.GuestDefault).Where(r => r != "unlock" && Names.Contains(r)).Distinct().ToArray();
+            d.GuestUntil = now + (hours > 0 ? Math.Min(hours, 24 * 90) : 24) * 3600000L;
+            d.IdleMinutes = 0;
             d.LastAction = now;
         }
 
         public static bool Granted(Device d, string right)
         {
+            if (d.Guest && right == "unlock") return false;
             return (d.Rights ?? Legacy).Contains(right);
         }
 
@@ -43,9 +47,12 @@ namespace FernSperre
             {
                 case "status": case "update-info": return true;
                 case "lock": case "unlock": case "power": case "tools": case "share": return Granted(d, cmd);
+                case "timer": case "timer-cancel": return Granted(d, "power");
                 case "launch": case "apps": return Granted(d, "apps");
-                case "windows": case "focus": case "minimize": case "close": return Granted(d, "windows");
-                case "shot": return Granted(d, "live") && !Store.S.LiveOff;
+                case "windows": case "focus": case "minimize": case "close": case "proc-end": return Granted(d, "windows");
+                case "remote-open": case "ask-remote": return Granted(d, "control") && Store.S.ControlOn;
+                case "media": case "audio": case "audio-set": return Granted(d, "media");
+                case "sysinfo": case "procs": return Granted(d, "system");
                 default: return false;
             }
         }
@@ -61,7 +68,7 @@ namespace FernSperre
             long now = K.NowMs();
             if (Store.S.AccessVersion != req.Str("accessVersion") || (req.Long("deadline") ?? 0) <= now) return false;
             string op = req.Str("op");
-            if ((op == "tools" || op == "share" || op == "shot") && locked != false) return false;
+            if ((op == "tools" || op == "share" || op == "ask-remote") && locked != false) return false;
             var d = Store.S.Devices.FirstOrDefault(x => x.Id == req.Str("deviceId"));
             return d != null && Allowed(d, op, now);
         }
@@ -71,7 +78,9 @@ namespace FernSperre
             long now = K.NowMs();
             return Json.Obj("id", d.Id, "name", d.Name, "created", d.Created, "seen", d.LastSeen,
                 "permissions", Names.ToDictionary(k => k, k => Granted(d, k)),
-                "guestUntil", d.GuestUntil, "idleMinutes", d.IdleMinutes, "expired", now >= Deadline(d),
+                "guestUntil", d.GuestUntil, "idleMinutes", d.IdleMinutes, "expired", now >= Deadline(d), "guest", d.Guest,
+                "perms", Perm.Of(d), "rights", Perm.Describe(d),
+                "expires", d.GuestUntil == 0 ? null : K.Local(d.GuestUntil).ToString("dd.MM. HH:mm"),
                 "active", Available(d, now) && d.ActiveAt > 0 && now - d.ActiveAt < 60000);
         }
 

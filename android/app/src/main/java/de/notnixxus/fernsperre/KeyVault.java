@@ -71,6 +71,8 @@ final class KeyVault implements Proto.Keys {
                 .setUserAuthenticationParameters(AUTH_SECONDS, auth)
                 .setUnlockedDeviceRequired(true);
         if (strongBox) {
+            // importing into StrongBox exists from Android 12; Android 11 takes the normal hardware keystore
+            if (android.os.Build.VERSION.SDK_INT < 31) throw new IllegalStateException("StrongBox-Import erst ab Android 12");
             pe.setIsStrongBoxBacked(true);
             pm.setIsStrongBoxBacked(true);
         }

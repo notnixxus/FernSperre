@@ -43,6 +43,12 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- remote control: only started by MainActivity after the handshake, never from outside -->
+        <activity
+            android:name=".RemoteActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode" />
         <receiver android:name=".LockWidget" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

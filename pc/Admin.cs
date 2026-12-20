@@ -44,9 +44,9 @@ namespace FernSperre
         AdminClient client;
         Func<object[], Dictionary<string, object>> call; // the service (or a preview)
         readonly LockGlyph glyph;
-        readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty;
-        readonly Toggle chkRemote, chkUnlock, chkLive;
-        readonly FButton btnRevoke, btnCred, btnCredDel, btnPin, btnAccess;
+        readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty, lblSession;
+        readonly Toggle chkRemote, chkUnlock, chkControl, chkAsk;
+        readonly FButton btnRevoke, btnRights, btnCred, btnCredDel, btnPin, btnEndRemote;
         readonly ListView devs;
         readonly TextBox log;
         List<string> addrs = new List<string>();
@@ -82,12 +82,9 @@ namespace FernSperre
 
             // ---------- paired phones
             y += 18;
-            Ui.Label(this, "Handys", M, y + 7, 120, 22, Ui.FB);
-            btnAccess = Ui.Button(this, "Rechte…", M + 128, y, 100, Kind.Normal, (s, e) => EditAccess());
-            btnRevoke = Ui.Button(this, "Entfernen", M + 236, y, 110, Kind.Danger, (s, e) => Revoke());
-            Ui.Button(this, "Gast (30 min)", M + 354, y, 144, Kind.Normal, (s, e) => Pair(true));
-            Ui.Button(this, "Handy koppeln", W - M - 150, y, 150, Kind.Primary, (s, e) => Pair(false));
-            btnAccess.Enabled = btnRevoke.Enabled = false;
+            Ui.Label(this, "Gekoppelte Handys", M, y + 7, 300, 22, Ui.FB);
+            Ui.Button(this, "Handy koppeln", W - M - 150, y, 150, Kind.Primary, (s, e) => Pair(false, null, 0));
+            Ui.Button(this, "Gast koppeln…", W - M - 150 - 10 - 140, y, 140, Kind.Normal, (s, e) => PairGuest());
             y += 48;
             devs = new ListView
             {
@@ -95,18 +92,22 @@ namespace FernSperre
                 BackColor = Ui.Bg, ForeColor = Ui.Text, BorderStyle = BorderStyle.None, HeaderStyle = ColumnHeaderStyle.Nonclickable,
                 OwnerDraw = true, HideSelection = false, Font = Ui.F
             };
-            devs.Columns.Add("Name", 174); devs.Columns.Add("Zugriff", 128);
-            devs.Columns.Add("Gekoppelt", 166); devs.Columns.Add("Zuletzt verbunden", 164);
+            devs.Columns.Add("Name", 200); devs.Columns.Add("Rechte", 250); devs.Columns.Add("Zuletzt verbunden", CW - 200 - 250);
             devs.DrawColumnHeader += DrawHeader;
             devs.DrawItem += (s, e) => { };
             devs.DrawSubItem += DrawRow;
-            devs.SelectedIndexChanged += (s, e) => btnAccess.Enabled = btnRevoke.Enabled = devs.SelectedItems.Count > 0;
-            devs.DoubleClick += (s, e) => EditAccess();
+            devs.SelectedIndexChanged += (s, e) => btnRevoke.Enabled = btnRights.Enabled = devs.SelectedItems.Count > 0;
+            devs.DoubleClick += (s, e) => Rights();
             Controls.Add(devs);
             lblEmpty = Ui.Label(this, "Noch kein Handy gekoppelt. Klicke auf „Handy koppeln“ und folge den Schritten.", M, y + 40, CW, 22, null, Ui.Dim);
             lblEmpty.BackColor = Ui.Bg;
             lblEmpty.BringToFront();
-            y += 118 + 16;
+            y += 118 + 10;
+            Ui.Label(this, "Doppelklick auf ein Handy: Rechte und Ablaufzeit ändern.", M, y + 8, 360, 20, Ui.FS, Ui.Dim);
+            btnRevoke = Ui.Button(this, "Entfernen", W - M - 120, y, 120, Kind.Danger, (s, e) => Revoke());
+            btnRights = Ui.Button(this, "Rechte…", W - M - 120 - 10 - 120, y, 120, Kind.Normal, (s, e) => Rights());
+            btnRevoke.Enabled = btnRights.Enabled = false;
+            y += 36 + 16;
             Ui.Rule(this, M, y, CW);
 
             // ---------- unlock by phone: two requirements as rows, the switch on the right
@@ -135,13 +136,31 @@ namespace FernSperre
             y += 34;
             Ui.Rule(this, M, y, CW);
 
-            // ---------- live picture of windows
+            // ---------- remote control of the whole PC
             y += 18;
-            Ui.Label(this, "Live-Ansicht von Fenstern", M, y + 4, 400, 22, Ui.FB);
-            chkLive = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
-            chkLive.CheckedChanged += (s, e) => { if (!loading) Do(() => Call("cmd", "set", "live", chkLive.Checked)); };
-            Ui.Label(this, "Das Handy kann sich ein offenes Fenster als Bild ansehen. Du bekommst dabei hier am PC einen Hinweis.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
-            y += 64;
+            Ui.Label(this, "Fernsteuerung (Bildschirm sehen und bedienen)", M, y + 4, 420, 22, Ui.FB);
+            chkControl = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
+            chkControl.CheckedChanged += (s, e) =>
+            {
+                if (loading) return;
+                if (chkControl.Checked && !Ui.Ask(this, "Fernsteuerung erlauben?",
+                        "Ein gekoppeltes Handy kann dann den ganzen Bildschirm sehen und Maus und Tastatur bedienen – so, als säße jemand an diesem PC.\n\n" +
+                        "Vor jeder Sitzung fragt die App Fingerabdruck oder PIN und dein Entsperr-Passwort ab. Solange gesteuert wird, steht oben am Bildschirm eine Leiste mit „Beenden“.",
+                        "Erlauben"))
+                {
+                    loading = true; chkControl.Checked = false; loading = false;
+                    return;
+                }
+                Do(() => Call("cmd", "set", "control", chkControl.Checked));
+            };
+            Ui.Label(this, "Braucht das Entsperr-Passwort. Während einer Sitzung siehst du oben am Bildschirm, welches Handy steuert.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
+            y += 62;
+            chkAsk = Ui.Check(this, "Jede Sitzung hier am PC bestätigen (bei Gästen immer)", M, y, CW);
+            chkAsk.CheckedChanged += (s, e) => { if (!loading) Do(() => Call("cmd", "set", "ask", chkAsk.Checked)); };
+            y += 40;
+            lblSession = Ui.Label(this, "", M, y + 8, CW - 140, 22, null, Ui.Dim);
+            btnEndRemote = Ui.Button(this, "Beenden", W - M - 120, y, 120, Kind.Danger, (s, e) => Do(() => Call("cmd", "end-remote")));
+            y += 36 + 18;
             Ui.Rule(this, M, y, CW);
 
             // ---------- log
@@ -162,8 +181,19 @@ namespace FernSperre
 
             // ---------- footer
             Ui.Button(this, "Deinstallieren…", M, y, 150, Kind.Danger, (s, e) => Setup.UninstallFromUi(this));
+            Ui.Button(this, "Notfall-Stopp", M + 160, y, 150, Kind.Danger, (s, e) => Do(() => Call("cmd", "panic")));
             Ui.Button(this, "Aktualisieren", W - M - 140, y, 140, Kind.Normal, (s, e) => Reload());
-            ClientSize = new Size(W, y + 36 + 26);
+            // taller than many laptop screens: scroll instead of running off the bottom
+            int full = y + 36 + 26;
+            int room = Screen.PrimaryScreen.WorkingArea.Height - 60;
+            ClientSize = new Size(W, Math.Min(full, Math.Max(400, room)));
+            if (full > ClientSize.Height)
+            {
+                AutoScroll = true;
+                AutoScrollMinSize = new Size(0, full);
+                ClientSize = new Size(W + SystemInformation.VerticalScrollBarWidth, ClientSize.Height);
+                Ui.DarkScroll(this);
+            }
 
             Shown += (s, e) =>
             {
@@ -224,7 +254,9 @@ namespace FernSperre
                 bool remote = s.Bool("remote") == true, agent = s.Bool("agent") == true;
                 chkRemote.Checked = remote;
                 chkUnlock.Checked = s.Bool("unlock") == true;
-                chkLive.Checked = s.Bool("live") != false;
+                chkControl.Checked = s.Bool("control") == true;
+                chkAsk.Checked = s.Bool("ask") == true;
+                chkAsk.Enabled = chkControl.Checked;
                 loading = false;
 
                 glyph.Color = remote ? Ui.Text : Ui.Mute;
@@ -252,24 +284,35 @@ namespace FernSperre
                 lblUnlockNote.Text = cred != null && pin ? "Beides ist eingerichtet. Mit dem Schalter oben rechts erlaubst oder sperrst du das Entsperren per Handy."
                                                          : "Zum Entsperren per Handy braucht es beides: Windows-Passwort und Entsperr-Passwort.";
 
-                string selected = devs.SelectedItems.Count > 0 ? (string)devs.SelectedItems[0].Tag : null;
+                var sess = s["sessions"] as Dictionary<string, object>;
+                var seenMap = sess == null ? null : sess["seen"] as Dictionary<string, object>;
+                var ctl = sess == null ? null : sess["control"] as Dictionary<string, object>;
+                string sel = devs.SelectedItems.Count > 0 ? ((Dictionary<string, object>)devs.SelectedItems[0].Tag).Str("id") : null;
                 int top = devs.TopItem == null ? 0 : devs.TopItem.Index;
                 devs.BeginUpdate();
                 devs.Items.Clear();
                 foreach (Dictionary<string, object> d in (ArrayList)s["devices"])
                 {
-                    bool guest = d.Long("guestUntil") > 0;
-                    string state = !remote ? "Pausiert" : d.Bool("expired") == true ? "Abgelaufen"
-                        : d.Bool("active") == true ? (guest ? "Gast aktiv" : "Aktiv")
-                        : guest ? "Gast" : "Bereit";
-                    var item = devs.Items.Add(new ListViewItem(new[] { d.Str("name"), state, d.Str("created"), d.Str("seen") ?? "–" })
-                        { Tag = d.Str("id") });
-                    if (selected == d.Str("id")) item.Selected = true;
+                    string id = d.Str("id");
+                    string last = d.Str("seen") ?? "–";
+                    object so;
+                    if (ctl != null && ctl.Str("id") == id) last = "steuert gerade · " + ctl.Str("ip");
+                    else if (seenMap != null && seenMap.TryGetValue(id, out so) && (((Dictionary<string, object>)so).Long("ago") ?? 999) < 120)
+                        last = "jetzt · " + ((Dictionary<string, object>)so).Str("ip");
+                    string state = !remote ? "pausiert · " : d.Bool("expired") == true ? "abgelaufen · " : "";
+                    string rights = state + d.Str("rights") + (d.Str("expires") != null ? " · bis " + d.Str("expires") : "");
+                    var it = new ListViewItem(new[] { d.Str("name") + (d.Bool("guest") == true ? " (Gast)" : ""), rights, last }) { Tag = d };
+                    devs.Items.Add(it);
+                    if (id == sel) it.Selected = true;
                 }
                 devs.EndUpdate();
                 if (top > 0 && top < devs.Items.Count) devs.TopItem = devs.Items[top];
                 lblEmpty.Visible = devs.Items.Count == 0;
-                btnAccess.Enabled = btnRevoke.Enabled = devs.SelectedItems.Count > 0;
+                btnRevoke.Enabled = btnRights.Enabled = devs.SelectedItems.Count > 0;
+                lblSession.Text = ctl != null ? "Gerade steuert „" + ctl.Str("name") + "“ seit " + ctl.Str("since") + " Uhr (" + ctl.Str("ip") + ")."
+                                              : "Gerade steuert niemand diesen PC.";
+                lblSession.ForeColor = ctl != null ? Ui.Text : Ui.Dim;
+                btnEndRemote.Visible = ctl != null;
                 if (!periodic) log.Text = Call("cmd", "log").Str("text");
             }
             catch (Exception ex)
@@ -283,85 +326,117 @@ namespace FernSperre
         void Revoke()
         {
             if (devs.SelectedItems.Count == 0) { Ui.Info(this, "Erst ein Handy in der Liste auswählen."); return; }
-            var it = devs.SelectedItems[0];
-            if (Ui.Ask(this, "„" + it.Text + "“ entfernen?", "Das Handy hat danach keinen Zugriff mehr. Zum erneuten Verbinden musst du es neu koppeln.", "Entfernen", true))
-                Do(() => Call("cmd", "revoke", "id", (string)it.Tag));
+            var d = (Dictionary<string, object>)devs.SelectedItems[0].Tag;
+            if (Ui.Ask(this, "„" + d.Str("name") + "“ entfernen?", "Das Handy hat danach keinen Zugriff mehr. Zum erneuten Verbinden musst du es neu koppeln.", "Entfernen", true))
+                Do(() => Call("cmd", "revoke", "id", d.Str("id")));
         }
 
-        void EditAccess()
+        // ---------- rights and guests
+        static readonly string[] HourNames = { "1 Stunde", "1 Tag", "1 Woche", "Unbegrenzt" };
+        static readonly int[] HourValues = { 1, 24, 24 * 7, 0 };
+
+        /// Toggles per right plus how long the access lasts. keepLabel != null adds "leave as it is" as the first choice.
+        /// Returns null when cancelled, else [List<string> perms, int hours (-1 = keep)].
+        object[] RightsSheet(string title, string intro, bool guest, ICollection<string> have, string keepLabel, int defaultHours, string okText, long idleNow = -2)
         {
-            if (devs.SelectedItems.Count == 0) return;
-            string id = (string)devs.SelectedItems[0].Tag;
-            try
+            int y;
+            var f = Sheet(title, intro, out y);
+            var toggles = new Dictionary<string, Toggle>();
+            int i = 0;
+            foreach (var p in Perm.All)
             {
-                var d = ((ArrayList)Call("cmd", "status")["devices"]).Cast<Dictionary<string, object>>()
-                    .FirstOrDefault(x => x.Str("id") == id);
-                if (d == null) { Reload(); return; }
-                var permissions = (Dictionary<string, object>)d["permissions"];
-                int y;
-                using (var f = Sheet("Geräterechte", d.Str("name") + "  ·  ID " + id +
-                    "\nGlobale Sperren haben Vorrang. Werkzeuge und Dateifreigabe brauchen zusätzlich deine Zustimmung am entsperrten PC.", out y))
-                {
-                    var labels = new[] { "PC sperren", "PC entsperren", "Neustart / Aus", "Programme", "Fenster steuern",
-                        "Live-Ansicht", "Werkzeuge", "Dateifreigabe" };
-                    var checks = new Dictionary<string, Toggle>();
-                    for (int i = 0; i < Access.Names.Length; i++)
-                    {
-                        string name = Access.Names[i];
-                        var toggle = Ui.Check(f, labels[i], 32 + i % 2 * 234, y + i / 2 * 36, 222);
-                        toggle.Checked = permissions.Bool(name) == true;
-                        checks.Add(name, toggle);
-                    }
-                    y += 156;
-                    long until = d.Long("guestUntil") ?? 0;
-                    string current = until == 0 ? "Unbefristet" : "Gast bis " +
-                        new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(until).ToLocalTime().ToString("dd.MM. HH:mm");
-                    Ui.Label(f, "Zugang", 32, y, 210, 22, Ui.FB);
-                    Ui.Label(f, "Inaktivität (Minuten)", 266, y, 222, 22, Ui.FB);
-                    y += 28;
-                    var guest = new ComboBox { Left = 32, Top = y, Width = 222, DropDownStyle = ComboBoxStyle.DropDownList,
-                        BackColor = Ui.Panel, ForeColor = Ui.Text, FlatStyle = FlatStyle.Flat };
-                    guest.Items.AddRange(new[] { current, "Dauerhaft erlauben", "Gast für 15 Minuten", "Gast für 30 Minuten", "Gast für 1 Stunde", "Gast für 24 Stunden" });
-                    guest.SelectedIndex = 0;
-                    f.Controls.Add(guest);
-                    var idle = new NumericUpDown { Left = 266, Top = y, Width = 222, Minimum = 0, Maximum = 1440,
-                        Value = d.Long("idleMinutes") ?? 0, BackColor = Ui.Panel, ForeColor = Ui.Text };
-                    f.Controls.Add(idle);
-                    y += 40;
-                    var hint = Ui.Para(f, "0 schaltet die Inaktivitätsgrenze aus. Statusabfragen verlängern sie nicht. Speichern startet diese Frist neu. Eine abgelaufene Gastfrist musst du separat erneuern.",
-                        32, y, 456, Ui.FS, Ui.Dim);
-                    y += hint.Height + 20;
-                    f.CancelButton = Ui.Button(f, "Abbrechen", 218, y, 126, Kind.Normal, (s, e) => f.Close());
-                    Ui.Button(f, "Speichern", 354, y, 134, Kind.Primary, (s, e) =>
-                    {
-                        if (!idle.ValidateChildren()) return;
-                        var rights = checks.ToDictionary(x => x.Key, x => x.Value.Checked);
-                        int minutes = new[] { -1, 0, 15, 30, 60, 1440 }[guest.SelectedIndex];
-                        try
-                        {
-                            var r = Call("cmd", "access", "id", id, "permissions", rights, "guestMinutes", minutes, "idleMinutes", (int)idle.Value);
-                            if (r.Bool("ok") == true) f.Close();
-                            else Ui.Info(f, r.Str("err"), true);
-                        }
-                        catch (Exception ex) { Ui.Info(f, ex.Message, true); }
-                    });
-                    f.ClientSize = new Size(520, y + 60);
-                    f.ShowDialog(this);
-                }
-                Reload();
+                bool no = guest && p == Perm.Unlock;
+                var t = Ui.Check(f, no ? "Entsperren (nie für Gäste)" : Perm.Names[p], 32 + (i % 2) * 232, y + (i / 2) * 36, 224);
+                t.Checked = !no && have.Contains(p);
+                t.Enabled = !no;
+                toggles[p] = t;
+                i++;
             }
-            catch (Exception ex) { Ui.Info(this, ex.Message, true); }
+            y += ((Perm.All.Length + 1) / 2) * 36 + 12;
+            Ui.Label(f, "Zugang gilt", 32, y, 456, 20, Ui.FS, Ui.Dim);
+            y += 24;
+            var names = new List<string>(); var values = new List<int>();
+            if (keepLabel != null) { names.Add(keepLabel); values.Add(-1); }
+            names.AddRange(HourNames); values.AddRange(HourValues);
+            int chosen = values.IndexOf(defaultHours);
+            var seg = new List<FButton>();
+            int bw = (456 - (names.Count - 1) * 8) / names.Count;
+            for (int k = 0; k < names.Count; k++)
+            {
+                int idx = k;
+                var b = Ui.Button(f, names[k], 32 + k * (bw + 8), y, bw, k == chosen ? Kind.Primary : Kind.Normal, null);
+                b.Click += (s, e) => { chosen = idx; for (int j = 0; j < seg.Count; j++) { seg[j].Kind = j == idx ? Kind.Primary : Kind.Normal; seg[j].Invalidate(); } };
+                seg.Add(b);
+            }
+            y += 36 + 14;
+            // inactivity limit: access pauses after so many minutes without a command (status checks do not count)
+            int[] idleValues = { -1, 0, 15, 60, 1440 };
+            string[] idleNames = { "Unverändert", "Aus", "15 Min.", "1 Stunde", "1 Tag" };
+            int idleChosen = 0;
+            if (idleNow >= -1)
+            {
+                Ui.Label(f, "Pausieren nach Inaktivität" + (idleNow > 0 ? " (derzeit " + idleNow + " Min.)" : idleNow == 0 ? " (derzeit aus)" : ""), 32, y, 456, 20, Ui.FS, Ui.Dim);
+                y += 24;
+                var iseg = new List<FButton>();
+                int iw = (456 - (idleNames.Length - 1) * 8) / idleNames.Length;
+                for (int k = 0; k < idleNames.Length; k++)
+                {
+                    int idx = k;
+                    var b = Ui.Button(f, idleNames[k], 32 + k * (iw + 8), y, iw, k == 0 ? Kind.Primary : Kind.Normal, null);
+                    b.Click += (s, e) => { idleChosen = idx; for (int j = 0; j < iseg.Count; j++) { iseg[j].Kind = j == idx ? Kind.Primary : Kind.Normal; iseg[j].Invalidate(); } };
+                    iseg.Add(b);
+                }
+                y += 36 + 14;
+            }
+            var note = Ui.Para(f, guest ? "Gäste entsperren nie und brauchen zum Fernsteuern deine Zustimmung hier am PC. Nach Ablauf wird das Handy automatisch entfernt."
+                                        : "Nach Ablauf bleibt das Handy gekoppelt, darf aber nichts mehr, bis du den Zugang hier verlängerst. Werkzeuge und Dateifreigabe brauchen zusätzlich deine Zustimmung am entsperrten PC.",
+                               32, y, 456, Ui.FS, Ui.Dim);
+            y += note.Height + 20;
+            object[] result = null;
+            var ok = Ui.Button(f, okText, 520 - 32 - 160, y, 160, Kind.Primary, (s, e) =>
+            {
+                result = new object[] { Perm.All.Where(p => toggles[p].Checked && toggles[p].Enabled).ToList(), values[Math.Max(0, chosen)], idleValues[idleChosen] };
+                f.Close();
+            });
+            var cancel = Ui.Button(f, "Abbrechen", 520 - 32 - 160 - 10 - 120, y, 120, Kind.Normal, (s, e) => f.Close());
+            f.ClientSize = new Size(520, y + 36 + 24);
+            f.AcceptButton = ok;
+            f.CancelButton = cancel;
+            f.ShowDialog(this);
+            return result;
         }
 
-        void Pair(bool guest)
+        void Rights()
+        {
+            if (devs.SelectedItems.Count == 0) { Ui.Info(this, "Erst ein Handy in der Liste auswählen."); return; }
+            var d = (Dictionary<string, object>)devs.SelectedItems[0].Tag;
+            bool guest = d.Bool("guest") == true;
+            var have = ((ArrayList)d["perms"]).Cast<string>().ToList();
+            var r = RightsSheet("Rechte von „" + d.Str("name") + "“",
+                                "Was dieses Handy darf. Geprüft wird hier am PC bei jedem Befehl." +
+                                (d.Str("expires") != null ? " Gilt derzeit bis " + d.Str("expires") + " Uhr." : ""),
+                                guest, have, "Unverändert", -1, "Speichern", guest ? -2 : (d.Long("idleMinutes") ?? 0));
+            if (r == null) return;
+            Do(() => Call("cmd", "set-perms", "id", d.Str("id"), "perms", r[0], "hours", (int)r[1], "idle", (int)r[2]));
+        }
+
+        void PairGuest()
+        {
+            var r = RightsSheet("Gast koppeln", "Ein Handy mit begrenzten Rechten und Ablaufzeit, z. B. für Familie oder Freunde.",
+                                true, Perm.GuestDefault, null, 24, "Weiter zum Code");
+            if (r == null) return;
+            Pair(true, (List<string>)r[0], (int)r[1]);
+        }
+
+        void Pair(bool guest, List<string> perms, int hours)
         {
             Dictionary<string, object> r;
-            try { r = Call("cmd", "pair-start", "guest", guest); }
+            try { r = guest ? Call("cmd", "pair-start", "guest", true, "perms", perms, "hours", hours) : Call("cmd", "pair-start"); }
             catch (Exception ex) { Ui.Info(this, ex.Message, true); return; }
             string code = r.Str("code");
             const int PW = 540, PM = 32;
             var f = new Form();
-            Ui.Style(f, "Handy koppeln", PW, 100);
+            Ui.Style(f, guest ? "Gast koppeln" : "Handy koppeln", PW, 100);
             f.MinimizeBox = false;
             f.StartPosition = FormStartPosition.CenterParent;
             int y = 24;
@@ -489,14 +564,14 @@ namespace FernSperre
         void SetPin()
         {
             int y;
-            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren per Handy. Die App fragt es vor jedem Entsperren ab, geprüft wird es hier am PC.", out y);
+            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren und Fernsteuern per Handy. Die App fragt es jedes Mal ab, geprüft wird es hier am PC.", out y);
             Ui.Label(f, "Neues Entsperr-Passwort, mindestens 6 Zeichen, nicht dein Windows-Passwort", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p1 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 14;
             Ui.Label(f, "Wiederholen", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p2 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 16;
-            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 wird Entsperren per Handy abgeschaltet. " +
+            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 werden Entsperren und Fernsteuern per Handy abgeschaltet. " +
                                   "Gespeichert wird nur ein Prüfwert (PBKDF2), nicht das Passwort selbst.", 32, y, 456, Ui.FS, Ui.Dim);
             y += note.Height + 22;
             var ok = Ui.Button(f, "Festlegen", 520 - 32 - 130, y, 130, Kind.Primary, null);

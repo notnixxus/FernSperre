@@ -15,6 +15,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 ## Inhalt
 
 - [Downloads](#downloads)
+- [Aktueller Stand im Quellcode](#aktueller-stand-im-quellcode)
 - [Neu in 1.10.1 Alpha](#neu-in-1101-alpha)
 - [Was FernSperre kann](#was-fernsperre-kann)
 - [So sieht es aus](#so-sieht-es-aus)
@@ -43,6 +44,18 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 **Windows 10/11 (x64) · Android 11 oder neuer**
 
+## Aktueller Stand im Quellcode
+
+`main` enthält seit dem Zusammenführen beides: die Neuerungen der 1.10.1 Alpha (Dateien, Werkzeuge, mehrere PC-Profile, Widget) und die Fernsteuerung samt Rechten, Gästen, Notfall-Stopp, Systemmonitor, Taskmanager, Medien und Timer (App 1.13). **Für diesen Stand gibt es noch kein Release und noch keinen Test auf echter Hardware.** Wer ihn nutzen will, baut ihn selbst (siehe [Selbst bauen](#selbst-bauen)).
+
+Was sich gegenüber der Alpha ändert:
+
+- Die **Live-Ansicht** ist weg. An ihre Stelle tritt die **Fernsteuerung** (Bildschirm sehen und mit Fingern und Tastatur bedienen).
+- Die Rechte heißen jetzt: Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster, Fernsteuern, Medien, Systemmonitor, Werkzeuge, Dateien. Handys, die schon vor den Rechten gekoppelt waren, behalten alles außer Werkzeuge und Dateien.
+- Die Werkzeuge (PowerPoint-Folien, Diagnose, Windows-Updates) liegen in der App unter **System**. Musik und Lautstärke steuert die Medien-Karte auf der Startseite.
+- **Gäste** werden nach Ablauf automatisch entfernt. Andere Handys mit Ablaufzeit bleiben gekoppelt, dürfen danach aber nichts mehr, bis du den Zugang am PC verlängerst.
+- Der Knopf **Notfall-Stopp** ersetzt „Alles pausieren“: Fernzugriff aus, Fernsteuerung beendet, Kopplung, Timer und geplantes Herunterfahren abgebrochen.
+
 ## Neu in 1.10.1 Alpha
 
 Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-alpha) erweitert FernSperre um Dateiaustausch, Werkzeuge und mehrere PC-Profile. Die Android-App „FernSperre Alpha“ kann parallel zur regulären App installiert werden und erhält eine eigene Kopplung. Die Alpha-EXE aktualisiert die vorhandene FernSperre-Installation am PC einschließlich Windows-Dienst und Anmeldebaustein.
@@ -51,7 +64,7 @@ Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-
 |---|---|
 | 📁 **Dateien und Ordner** | Austauschordner durchsuchen, ausgewählte Dateien und Ordner in beide Richtungen übertragen, suchen, Favoriten für die Sitzung, kleine Bilder und Texte als Vorschau ansehen. |
 | ⏸️ **Übertragungen** | Fortschritt, Pause und Abbruch, Teilen aus anderen Android-Apps, neue Uploads umbenennen oder während der Freigabe zurückholen. |
-| 🖥️ **Live-Ansicht und Werkzeuge** | Zoom, Schwenken, Fensteraktionen, Wiedergabe- und Lautstärkesteuerung, PowerPoint-Folien im Vordergrund und Mikrofonstummschaltung. |
+| 🖥️ **Live-Ansicht und Werkzeuge** | Zoom, Schwenken, Fensteraktionen, Wiedergabe- und Lautstärkesteuerung, PowerPoint-Folien im Vordergrund und Mikrofonstummschaltung. Im aktuellen Quellcode ist die Live-Ansicht durch die Fernsteuerung ersetzt. |
 | 📊 **Systemdiagnose** | CPU, GPU, RAM, Netzwerk, Laufwerke, Sensoren und Windows-Update-Status, soweit Windows die Werte liefert. |
 | ⏱️ **Timer** | Neustart oder Herunterfahren mit 30 Sekunden bis zwei Stunden Vorlauf, inklusive Abbruch. |
 | 📱 **Mehrere PCs** | Eigene Profile mit Symbol, Farbe und Programmfavoriten, Homescreen-Widget und Benachrichtigungen. |
@@ -79,7 +92,7 @@ Die Alpha wurde mit einer eigenen Android-Signatur gebaut. Für ein späteres Up
 | Oberfläche mit simulierter Gegenstelle | Bestanden |
 | APK-Signatur und erneute SHA-256-Prüfung der GitHub-Downloads | Bestanden |
 
-Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Freie Maus- und Tastatursteuerung, automatische Synchronisierung, Streaming und dedizierte OBS-/Spotify-Anbindungen sind weitere Entwicklungsideen.
+Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Freie Maus- und Tastatursteuerung, automatische Synchronisierung, Streaming und dedizierte OBS-/Spotify-Anbindungen waren damals weitere Entwicklungsideen; Maus und Tastatur gibt es im aktuellen Quellcode über die Fernsteuerung.
 
 [Alpha-Quellcode und Hinweise](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha) · [Pull Request #2](https://github.com/notnixxus/FernSperre/pull/2)
 
@@ -87,7 +100,7 @@ Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst 
 
 ## Was FernSperre kann
 
-Die folgenden Funktionen und Anleitungen gelten für die reguläre Version. Die Neuerungen der Alpha sind im Abschnitt oben beschrieben.
+Die folgenden Funktionen und Anleitungen beschreiben den aktuellen Quellcode. Dateien und Werkzeuge sind im Abschnitt zur Alpha beschrieben.
 
 | Funktion | Was passiert am PC |
 |---|---|
@@ -97,11 +110,17 @@ Die folgenden Funktionen und Anleitungen gelten für die reguläre Version. Die 
 | **PC starten** | Ist der PC aus, schickt die App ein Startsignal (Wake-on-LAN) ins WLAN und der PC geht an. Braucht ein LAN-Kabel am PC. |
 | **Programme öffnen** | Alles, was im Startmenü steht. Favoriten lassen sich mit einem Stern oben anheften. |
 | **Fenster steuern** | Offene Fenster nach vorne holen, minimieren oder schließen. |
-| **Live-Ansicht** | Ein offenes Fenster live auf dem Handy ansehen, auch wenn es am PC verdeckt ist. |
+| **Fernsteuern** | Den Bildschirm des PCs auf dem Handy sehen und mit Fingern und Tastatur bedienen, ähnlich wie AnyDesk. Am PC zeigt ein Hinweis, welches Handy gerade steuert. |
+| **Systemmonitor** | Prozessor, Arbeitsspeicher, Grafikkarte und Netzwerk mit Verlauf der letzten 2 Minuten, Laufwerke mit freiem Platz und Zustand (gesund, Warnung, Temperatur, Abnutzung). Bei NVIDIA-Karten auch Temperatur, Lüfter, Strom und Grafikspeicher. |
+| **Taskmanager** | Laufende Programme nach Prozessorlast, mit Beenden und Erzwingen. |
+| **Medien und Lautstärke** | Wiedergabe/Pause, vor und zurück, Gesamtlautstärke, Ton aus, Mikrofon aus und Lautstärke pro Programm. Bei Spotify steht der laufende Titel dabei. |
+| **Timer** | Herunterfahren oder Energie sparen nach einer Zeit, sobald ein Download fertig ist (Netzwerk ruhig) oder sobald ein bestimmtes Programm beendet ist. |
+| **Rechte und Gäste** | Pro Handy festlegen, was es darf. Gastzugänge mit Ablaufzeit, z. B. für Familie. |
+| **Notfall-Stopp** | Ein Tipp in der App, im Taskleisten-Symbol oder in der Verwaltung: Fernzugriff aus, Fernsteuerung beendet, Timer weg. |
 | **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
 | **App aktualisieren** | Wenn eine passende APK in der PC-Software eingebettet ist, lädt die App sie mit einem Tipp vom eigenen PC. |
 
-Dazu kommt am PC eine Verwaltung: Handys koppeln und entfernen, Passwörter festlegen, Fernzugriff pausieren und ein Protokoll aller Zugriffe ansehen.
+Dazu kommt am PC eine Verwaltung: Handys und Gäste koppeln und entfernen, Rechte festlegen, Passwörter festlegen, Fernzugriff pausieren, eine laufende Fernsteuerung beenden und ein Protokoll aller Zugriffe ansehen.
 
 ---
 
@@ -115,7 +134,10 @@ Die Screenshots zeigen die reguläre Oberfläche vor der Alpha.
   <img src="docs/bilder/handy-programme.png" width="200" alt="Programme öffnen">
   <img src="docs/bilder/handy-fenster.png" width="200" alt="Offene Fenster">
   <img src="docs/bilder/handy-pin.png" width="200" alt="Entsperr-Passwort eingeben">
+  <img src="docs/bilder/handy-fernsteuern.png" width="200" alt="Fernsteuern starten">
   <img src="docs/bilder/handy-frage.png" width="200" alt="Rückfrage vor dem Neustart">
+  <img src="docs/bilder/handy-system.png" width="200" alt="Systemmonitor">
+  <img src="docs/bilder/handy-medien.png" width="200" alt="Lautstärke pro Programm">
 </p>
 <p>
   <img src="docs/bilder/handy-aus.png" width="200" alt="PC ist aus: PC starten">
@@ -186,15 +208,44 @@ Am Handy **Sperren** tippen: der PC sperrt sich. Dann **Entsperren** tippen und 
 
 ### Die App
 
-Unten gibt es vier Bereiche:
+Unten gibt es sechs Bereiche (was ein Handy nicht darf, wird ausgeblendet):
 
-- **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
+- **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Ist der PC entsperrt und die Fernsteuerung am PC erlaubt, gibt es zusätzlich **Fernsteuern**. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
 - **Programme** listet alle Programme aus dem Startmenü, mit Suche und Favoriten.
-- **Fenster** zeigt die offenen Fenster mit **Live**, **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
-- **Live** zeigt das Fenster als Bild, etwa ein- bis zweimal pro Sekunde, nur wenn sich etwas ändert. Antippen vergrößert, Querformat geht auch. Unten sind die drei Fenster-Knöpfe und **Pause**. Bei langsamer Verbindung werden die Bilder von selbst kleiner. Minimierte Fenster zeigen kein Bild (erst **Nach vorne holen**), bei gesperrtem PC auch nicht. Alle 2 Minuten fragt die App erneut nach Fingerabdruck oder PIN.
-- **Einstellungen** enthält die PC-Adressen, ob **PC starten** bereit ist, wo die Schlüssel liegen, die App-Version und **Entkoppeln**.
+- **Fenster** zeigt die offenen Fenster mit **Nach vorne**, **Minimieren** und **Schließen**. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
+- **System** zeigt Systemmonitor und Taskmanager, darunter die Werkzeuge.
+- **Dateien** ist der Austausch mit einem freigegebenen Ordner am PC (siehe Alpha-Abschnitt).
+- **Optionen** enthält die PC-Profile, die PC-Adressen, ob **PC starten** bereit ist, wo die Schlüssel liegen, die Rechte dieses Handys, die gekoppelten Geräte, den **Notfall-Stopp**, die App-Version und **Entkoppeln**.
 
 Die App fragt beim Öffnen nach Fingerabdruck oder PIN, und spätestens alle 2 Minuten wieder.
+
+### Fernsteuern
+
+1. Am PC in der Verwaltung **Fernsteuerung** erlauben (einmalig). Dafür muss ein Entsperr-Passwort festgelegt sein.
+2. In der App bei entsperrtem PC **Fernsteuern** tippen und das Entsperr-Passwort eingeben.
+3. Die App zeigt den Bildschirm des PCs. Am PC erscheint oben ein roter Hinweis „„Handyname“ steuert diesen PC“ mit **Beenden**. Der Hinweis ist nur am PC zu sehen, nicht im Bild auf dem Handy.
+
+| Geste | Wirkung am PC |
+|---|---|
+| Tippen | Linksklick an dieser Stelle (zweimal schnell tippen = Doppelklick) |
+| Lange drücken | Rechtsklick |
+| Lange drücken und dann ziehen | Linke Maustaste gedrückt halten und ziehen (Fenster verschieben, Text markieren) |
+| Mit einem Finger wischen | Scrollen (hoch/runter oder seitlich) |
+| Zwei Finger | Bild vergrößern und verschieben, so wie bei Fotos |
+
+Oben in der Leiste:
+
+- **Beenden** beendet die Sitzung. Auch zweimal **Zurück** beendet sie.
+- **Tastatur** öffnet die Handy-Tastatur. Getippter Text kommt am PC an, auch Umlaute. Die Tastatur lernt dabei nichts und macht keine Vorschläge, weil man so auch Passwörter tippt.
+- **Tasten** zeigt eine Leiste mit **Strg**, **Alt**, **Shift**, **Win** (gelten für die nächste Taste, den nächsten Klick oder Buchstaben, z. B. **Strg** und dann **c** = Kopieren), **Esc**, **Tab**, **Start**, Pfeilen, **⌫**, **Entf**, **Enter**, **Pos1**, **Ende**, **Bild ↑/↓**, **Einfg**, **Druck** und **F1** bis **F12**.
+- **Bildschirm 1/2** wechselt bei mehreren Monitoren den gezeigten Bildschirm.
+- **Bild: Schnell / Normal / Scharf** stellt die Bildqualität ein. **Schnell** für langsames Netz oder unterwegs, **Scharf** zeigt den Bildschirm in voller Auflösung.
+
+Eine Hardware-Tastatur am Handy geht auch, mit Strg-, Alt- und Windows-Taste.
+
+Die Sitzung endet von selbst, sobald die App nicht mehr im Vordergrund ist (Home-Taste, Bildschirm aus, Anruf), der PC gesperrt wird, die Fernsteuerung oder der Fernzugriff am PC ausgeschaltet wird, das Handy am PC entfernt wird oder 30 Sekunden lang keine Verbindung besteht. Am PC kann man jederzeit auf **Beenden** klicken. Gedrückte Tasten und Maustasten werden am Ende immer losgelassen.
+
+Was nicht geht (Absicht, aus Sicherheitsgründen): Fenster von Programmen, die **mit Adminrechten** laufen, lassen sich ansehen, aber nicht bedienen. **Abfragen der Benutzerkontensteuerung** („Möchten Sie zulassen, dass …“), **Strg+Alt+Entf** und der **Sperrbildschirm** gehen nur direkt am PC. Dafür bräuchte die Fernsteuerung SYSTEM-Rechte im Bildschirm des Benutzers, und genau das soll sie nicht haben. Ist am PC so eine Abfrage offen, sagt die App das.
 
 ### Neustart und Herunterfahren
 
@@ -216,7 +267,7 @@ Was es dafür braucht:
 - Die App hat den PC einmal erreicht, während er an war. Dabei merkt sie sich seine Netzwerkkarte.
 - Das Handy ist **im selben WLAN** wie der PC.
 
-Ob die App den PC starten kann, steht unter **Einstellungen → PC starten**: **Bereit** (mit der MAC-Adresse der LAN-Karte), **Noch nicht bereit** (die App hat den PC seit dem Update noch nicht erreicht) oder **Nicht möglich** (der PC hat keine LAN-Karte gemeldet).
+Ob die App den PC starten kann, steht unter **Optionen → PC starten**: **Bereit** (mit der MAC-Adresse der LAN-Karte), **Noch nicht bereit** (die App hat den PC seit dem Update noch nicht erreicht) oder **Nicht möglich** (der PC hat keine LAN-Karte gemeldet).
 
 Testen ohne FernSperre: PC herunterfahren und in der Oberfläche des Routers „Computer starten“ wählen, bei einer FRITZ!Box unter *Heimnetz → Netzwerk → PC bearbeiten*. Geht der PC an, klappt es auch mit der App.
 
@@ -229,8 +280,28 @@ Nach dem Starten muss sich jemand einmal am PC anmelden, genau wie nach einem Ne
 - **Fernzugriff** (Schalter oben rechts): aus heißt, kein Handy kann gerade etwas tun. Praktisch, um kurz alles zu stoppen.
 - **Gekoppelte Handys**: koppeln, sehen, wann ein Handy zuletzt da war, und verlorene Handys **entfernen**. Ein entferntes Handy hat sofort keinen Zugriff mehr.
 - **Entsperren per Handy**: Windows-Passwort und Entsperr-Passwort verwalten und das Entsperren erlauben oder verbieten.
-- **Live-Ansicht von Fenstern**: erlauben oder verbieten. Ausgeschaltet zeigt die App den Knopf **Live** nicht mehr.
-- **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung.
+- **Fernsteuerung (Bildschirm sehen und bedienen)**: erlauben oder verbieten. Ab Werk ist sie aus. Ausgeschaltet zeigt die App den Knopf **Fernsteuern** nicht, und eine laufende Sitzung endet sofort.
+- **Rechte…** (oder Doppelklick auf ein Handy): pro Handy einzeln, was es darf – Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster und Programme beenden, Fernsteuerung, Medien, Systemmonitor, Werkzeuge, Dateien. Dazu, wie lange der Zugang gilt (1 Stunde, 1 Tag, 1 Woche, unbegrenzt) und ob er nach einer Zeit ohne Befehl pausiert (aus, 15 Minuten, 1 Stunde, 1 Tag). Ein Gast wird nach Ablauf automatisch entfernt; ein anderes Handy bleibt gekoppelt, darf aber nichts mehr, bis du den Zugang verlängerst. In der Liste steht dann „abgelaufen“. Die Spalte **Zuletzt verbunden** zeigt „jetzt“ mit Adresse, wenn ein Handy gerade da ist.
+- **Gast koppeln…**: wie Handy koppeln, nur vorher Rechte und Dauer wählen. Ab Werk darf ein Gast sperren, Medien steuern und den Systemmonitor sehen. Gäste entsperren **nie** und brauchen zum Fernsteuern immer die Zustimmung von jemandem am PC.
+- **Jede Sitzung hier am PC bestätigen**: vor jeder Fernsteuerung erscheint am PC die Frage „Erlauben / Ablehnen“. Ohne Antwort in 20 Sekunden heißt es nein, Enter und Esc ebenfalls.
+- **Gerade steuert …** mit **Beenden**: eine laufende Fernsteuerung sofort beenden.
+- **Notfall-Stopp** (unten): alles auf einmal aus. Wieder einschalten mit dem Schalter **Fernzugriff**.
+- **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung, jede Rechteänderung.
+
+Das **Taskleisten-Symbol** hat zusätzlich **Notfall: Fernzugriff sofort stoppen**. Das geht ohne Adminrechte und ohne Rückfrage – wer am PC sitzt, kann jederzeit alles abschalten. Einschalten geht nur über die Verwaltung.
+
+### Systemmonitor, Taskmanager, Medien, Timer
+
+- **System** (eigener Reiter in der App): aktualisiert sich alle 2 Sekunden, solange der Reiter offen ist. Prozessor-Temperatur und Lüfter fehlen absichtlich: Windows liefert sie nicht ohne Zusatztreiber, und die üblichen Treiber dafür (WinRing0 und Co.) stehen auf Microsofts Sperrliste für unsichere Treiber. Die Grafikkarten-Temperatur kommt bei NVIDIA aus `nvidia-smi`, das mit dem Treiber kommt.
+- **Taskmanager**: zeigt die Programme deines Windows-Kontos. „Beenden“ bittet das Programm, sich zu schließen (wie das X). Reagiert es nicht, bietet die App „Erzwingen“ an – dann geht Ungespeichertes verloren. Teile von Windows, FernSperre selbst und Programme mit Adminrechten lassen sich hier nicht beenden.
+- **Medien**: Medientasten wirken auf das Programm, das Windows sie schickt (Spotify, Browser, VLC …). Bei gesperrtem PC gehen sie nicht, die Lautstärke schon. **Mikrofon aus** schaltet alle Mikrofone stumm.
+- **Timer** (Knopf neben Neustart und Aus): Herunterfahren kündigt Windows 30 Sekunden vorher an, Energie sparen ebenso – abbrechen geht in der App. Der Timer lebt nur im Dienst: ein Neustart des PCs oder Dienstes vergisst ihn.
+
+### Verbindung und Sitzungen
+
+- Oben in der App steht die **Antwortzeit** zum PC (z. B. „Verbunden · 23 ms“). Beim Fernsteuern steht oben Antwortzeit, Bilder pro Sekunde und Datenmenge.
+- Eine Fernsteuerung **endet von selbst nach 10 Minuten ohne Eingabe**, und sofort, wenn dem Handy das Recht entzogen wird.
+- Unter **Optionen** in der App: die Rechte dieses Handys, alle gekoppelten Geräte (wer gerade verbunden ist, wer steuert) und der **Notfall-Stopp**. Wird am PC ein Handy gekoppelt, das du nicht kennst, zeigt die App das beim nächsten Öffnen deutlich an.
 
 ---
 
@@ -241,7 +312,7 @@ FernSperre öffnet absichtlich nichts ins Internet. Für unterwegs nutzt es [Tai
 1. Tailscale am PC installieren und anmelden.
 2. Tailscale am Handy aus dem Play Store installieren und mit demselben Konto anmelden.
 3. In der FernSperre-Verwaltung steht dann zusätzlich eine Adresse `100.x.x.x`.
-4. In der App unter **Einstellungen → PC-Adresse über Tailscale** eintragen und speichern.
+4. In der App unter **Optionen → PC-Adresse über Tailscale** eintragen und speichern.
 
 Die App versucht zuerst die zuletzt funktionierende Adresse, dann die andere. Tipp: In der Tailscale-Verwaltung beim PC „Disable key expiry“ setzen, sonst muss man sich dort alle paar Monate neu anmelden.
 
@@ -261,7 +332,7 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 ### Entsperren
 
 - **Zwei Passwörter:** Das Handy kennt das Windows-Passwort nie. Es schickt nur das eigene Entsperr-Passwort, verschlüsselt.
-- **Schutz vor Raten:** Nach 3 falschen Entsperr-Passwörtern gibt es 5 Minuten Pause. Nach 6 wird Entsperren per Handy abgeschaltet, bis es am PC wieder erlaubt wird.
+- **Schutz vor Raten:** Nach 3 falschen Entsperr-Passwörtern gibt es 5 Minuten Pause. Nach 6 werden Entsperren und Fernsteuern per Handy abgeschaltet, bis sie am PC wieder erlaubt werden. Beide teilen sich den Zähler, Raten über den anderen Weg geht also nicht.
 - **Schutz des Windows-Kontos:** Windows sperrt ein Konto nach 10 falschen Passwörtern. FernSperre lässt beim Hinterlegen darum nur 3 Versuche in 10 Minuten zu.
 - **Der Anmeldebaustein prüft selbst:** Er nimmt Aufträge nur vom echten FernSperre-Dienst (SYSTEM) an. Er greift nur ein, wenn seine Sitzung wirklich gesperrt ist und dem Konto gehört, für das das Passwort hinterlegt ist.
 - **Abgelehntes Passwort schaltet ab:** Lehnt Windows das hinterlegte Passwort beim Entsperren ab (etwa weil es geändert wurde), schaltet FernSperre das Entsperren per Handy sofort ab. So kann kein weiterer Versuch das Windows-Konto in die Kontosperre treiben. Die zweite Schreibweise eines Microsoft-Kontos (mit und ohne `MicrosoftAccount\`) probiert FernSperre nur so lange, bis eine einmal funktioniert hat.
@@ -273,14 +344,15 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 - **Verwaltung** und alles, was Rechte ändert (koppeln, Passwörter, entfernen), geht nur mit Adminrechten.
 - **Prozesse prüfen einander:** Hintergrundprogramm, Verwaltung und Anmeldebaustein reden nur über Named Pipes und prüfen jeweils, dass am anderen Ende der echte Dienst sitzt.
 - **Programme öffnen** heißt nur: Einträge aus dem Startmenü. Beliebige Befehle sind nicht möglich.
-- **Live-Ansicht** zeigt immer nur das eine gewählte Fenster, nie den ganzen Bildschirm. Die Bilder laufen über dieselbe verschlüsselte Verbindung. Sobald ein Handy zuschaut, erscheint am PC ein Hinweis und ein Eintrag im Protokoll. Programme, die ihren Inhalt schützen (z. B. manche Passwort-Manager), liefern kein Bild. In der Verwaltung lässt sich die Live-Ansicht ganz abschalten.
+- **Fernsteuerung** ist ab Werk aus und braucht bei jedem Start Fingerabdruck oder PIN am Handy **und** das Entsperr-Passwort. Jede Sitzung bekommt eigene, frische Schlüssel (ECDH P-256), die zusätzlich an die Kopplung gebunden sind. Wer später die Schlüssel des Handys erbeutet, kann aufgezeichnete Sitzungen trotzdem nicht entschlüsseln. Jede Nachricht ist mit AES-256-CTR verschlüsselt und mit HMAC-SHA256 signiert, mit fortlaufender Nummer pro Richtung. Gefälschte, wiederholte oder vertauschte Nachrichten beenden die Sitzung sofort und zählen als Fehlversuch. Der Startschein für die Bildverbindung gilt einmal, 30 Sekunden, nur für dieses Handy und dieselbe Adresse. Es steuert immer nur ein Handy. Am PC zeigt ein Hinweis, welches Handy steuert, mit **Beenden**. Beginn und Ende stehen im Protokoll und erscheinen als Hinweis. Die Steuerung läuft mit den normalen Rechten des angemeldeten Benutzers, nie als SYSTEM. Der Dienst lässt nur Maus, Tasten, Text und Bildwünsche vom Handy durch und beendet die Sitzung, sobald der PC gesperrt, die Fernsteuerung oder der Fernzugriff ausgeschaltet oder das Handy entfernt wird.
 - **Protokoll:** Alles wird mitgeschrieben und ist in der Verwaltung zu sehen. Warnungen erscheinen zusätzlich als Hinweis am PC.
 - **PC starten** ist bewusst einfach: Das Startsignal ist ein normales Wake-on-LAN-Paket ohne Geheimnis. Jeder im selben Heimnetz könnte den PC damit einschalten, mehr aber nicht. Zugriff gibt es danach trotzdem nur mit Kopplung, und anmelden muss man sich am PC selbst. Die App sendet das Signal nur nach Fingerabdruck oder PIN und nur ins lokale Netz.
 
 ### Handy
 
 - **Schlüssel im Hardware-Schlüsselspeicher** (wenn vorhanden im Sicherheitschip „StrongBox“). Sie lassen sich nicht auslesen und sind nur nach Fingerabdruck oder PIN bei entsperrtem Handy nutzbar.
-- **Keine Screenshots** der App, **keine Sicherung** in die Cloud.
+- **Keine Screenshots** der App (auch nicht vom ferngesteuerten Bildschirm), **keine Sicherung** in die Cloud.
+- **Fernsteuern endet**, sobald die App den Vordergrund verlässt. Niemand steuert unbemerkt im Hintergrund weiter.
 
 **Handy verloren?** Verwaltung → Handy auswählen → **Entfernen**. Ab sofort hat es keinen Zugriff mehr.
 
@@ -300,16 +372,20 @@ flowchart LR
         ADM["Verwaltung<br/>FernSperre.exe /verwaltung<br/>(mit Adminrechten)"]
     end
     APP -- "AES-256 + HMAC<br/>TCP 47811, Heimnetz/Tailscale" --> SVC
+    APP -. "Fernsteuern: eigene Verbindung<br/>AES-256-CTR + HMAC, Sitzungsschlüssel" .-> SVC
     SVC -- "Pipe FernSperre.Agent" --> AGT
+    SVC -. "Pipe FernSperre.Remote.(zufällig)" .-> AGT
     SVC -- "Pipe FernSperre.CP" --> CP
     ADM -- "Pipe FernSperre.Admin" --> SVC
 ```
 
 - **Systemdienst** (`pc/Service.cs`, `pc/Core.cs`): läuft als SYSTEM, hält die Geheimnisse, prüft jede Anfrage, sperrt den PC und fährt ihn herunter. Er startet das Hintergrundprogramm in der Sitzung des angemeldeten Benutzers.
 - **Hintergrundprogramm** (`pc/Agent.cs`): Schloss im Infobereich. Es führt nur aus, was der Dienst verlangt: Programme starten, Fenster auflisten, nach vorne holen, minimieren, schließen, Hinweise zeigen.
+- **Fernsteuerung** (`pc/Remote.cs`, `pc/RemoteSession.cs`, `pc/RemoteAgent.cs`): Die App fragt mit `remote-open` über die normale verschlüsselte Verbindung an (Entsperr-Passwort, neuer ECDH-Schlüssel). Der Dienst antwortet mit seinem Schlüssel und einem Einmal-Schein. Dann öffnet die App `GET /remote/<Gerät>/<Schein>` und muss mit der ersten Nachricht beweisen, dass sie die Sitzungsschlüssel hat. Der Dienst legt für jede Sitzung eine zufällig benannte Pipe an, die nur das echte Hintergrundprogramm des angemeldeten Benutzers öffnen darf, und reicht nur erlaubte Nachrichten durch. Das Hintergrundprogramm nimmt den Bildschirm auf, schickt nur geänderte 64×64-Kacheln als JPEG (höchstens etwa 16 Bilder pro Sekunde, höchstens 2 unterwegs) und führt Maus und Tasten mit `SendInput` aus.
 - **Anmeldebaustein** (`cp/FernSperreCP.cpp`): ein Credential Provider (V2), den Windows im Sperrbildschirm lädt. Beim Entsperren bekommt er vom Dienst Benutzer, SID und Passwort, prüft Sitzung und Konto und übergibt die Anmeldung an Windows. Diagnose steht in der Ereignisanzeige (siehe unten).
 - **Verwaltung und Einrichtung** (`pc/Admin.cs`, `pc/Setup.cs`): eine einzige EXE, die sich selbst installiert. Die DLL des Anmeldebausteins ist in der EXE eingebettet. Je nach Build kann die reguläre Handy-App ebenfalls enthalten sein.
-- **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore, `Updater.java` installiert Updates vom PC und `Wake.java` baut und sendet das Startsignal. Welche Netzwerkkarte geweckt werden muss, meldet der Dienst bei jeder Statusabfrage (MAC, Adresse, Netzmaske der LAN-Karten).
+- **Rechte** (`pc/Access.cs`): eine Stelle entscheidet, was ein Handy darf. Der Dienst prüft vor jedem Befehl und noch einmal danach. Befehle an das Hintergrundprogramm tragen Gerät, Rechtestand und eine Frist; das Hintergrundprogramm führt sie nur aus, wenn der Dienst sie dann noch erlaubt. Jede Rechteänderung, jede Pause und der Notfall-Stopp machen alte Befehle ungültig.
+- **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `RemoteActivity.java` ist der Bildschirm fürs Fernsteuern (Gesten, Tastatur), `RemoteChannel.java` die verschlüsselte Bildverbindung. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore (pro PC-Profil), `ShareBridge.java` den Dateiaustausch, `Updater.java` installiert Updates vom PC und `Wake.java` baut und sendet das Startsignal. Welche Netzwerkkarte geweckt werden muss, meldet der Dienst bei jeder Statusabfrage (MAC, Adresse, Netzmaske der LAN-Karten).
 
 ---
 
@@ -333,11 +409,16 @@ Wenn `FernSperre.exe` eine neuere, passend signierte reguläre APK enthält, mel
 | **Konto vorübergehend gesperrt (Fehler 1909)** | 10 Minuten warten, dann nochmal. |
 | **Windows hat das Passwort abgelehnt … Entsperren per Handy ist jetzt abgeschaltet** | Windows-Passwort geändert? In der Verwaltung neu hinterlegen und den Schalter **Entsperren per Handy** wieder einschalten. Das Abschalten schützt dein Konto vor der Windows-Kontosperre. |
 | **Anmeldung abgeschickt, der PC meldet sich aber noch als gesperrt** | Ein paar Sekunden warten und den Status ansehen, manchmal braucht Windows länger. Bleibt er gesperrt: PC einmal neu starten und in der Ereignisanzeige nachsehen (unten). |
-| **Falsches Entsperr-Passwort / Pause / abgeschaltet** | Pause abwarten. Vergessen? In der Verwaltung neu festlegen und „Entsperren per Handy“ wieder erlauben. |
+| **Falsches Entsperr-Passwort / Pause / abgeschaltet** | Pause abwarten. Vergessen? In der Verwaltung neu festlegen und „Entsperren per Handy“ und „Fernsteuerung“ wieder erlauben. |
 | **Entsperren tut nichts** | PC einmal neu starten. Den „nur Windows Hello“-Schalter (siehe oben) ausschalten. In der Ereignisanzeige nachsehen (unten). |
 | **PC starten tut nichts** | Hängt der PC am LAN-Kabel? Ist das Handy im selben WLAN? Klappt „Computer starten“ in der Router-Oberfläche? Wenn nicht: BIOS-Einstellung und Netzwerkkarte prüfen (siehe [PC starten](#pc-starten)). Bei manchen PCs hilft es, den Windows-Schnellstart auszuschalten (*Systemsteuerung → Energieoptionen → Auswählen, was beim Drücken von Netzschaltern geschehen soll → Schnellstart aktivieren*). |
 | **Fenster lässt sich nicht schließen** | Das Fenster läuft mit Adminrechten. Windows lässt ein normales Programm nicht an solche Fenster heran. |
-| **Live-Ansicht bleibt schwarz** | PC gesperrt, Fenster minimiert, oder das Programm gibt sein Bild nicht heraus (geschützte Inhalte, manche Spiele im Vollbild). |
+| **Kein Knopf „Fernsteuern“** | Der PC muss entsperrt sein. In der Verwaltung **Fernsteuerung** erlauben und ein Entsperr-Passwort festlegen. |
+| **Fernsteuern: „Das Hintergrundprogramm am PC …“** | Das Schloss-Symbol im Infobereich fehlt. Einmal ab- und wieder anmelden oder den PC neu starten. |
+| **Fernsteuern: Klicks kommen in einem Fenster nicht an** | Das Programm läuft mit Adminrechten. Windows lässt die Fernsteuerung (normale Rechte) nicht daran. Das Programm ohne Adminrechte starten. |
+| **Fernsteuern: „Windows-Sicherheitsabfrage offen“** | Eine Abfrage der Benutzerkontensteuerung ist offen. Die lässt sich nur direkt am PC bestätigen. |
+| **Fernsteuern ruckelt** | Oben **Bild: Schnell** wählen. Unterwegs über Tailscale ist das Netz oft langsamer als zu Hause. |
+| **Fernsteuern bricht ab, wenn ich kurz die App wechsle** | Das ist Absicht: Die Sitzung endet, sobald die App nicht mehr im Vordergrund ist. |
 | **Zugriff verweigert** | Das Handy wurde am PC entfernt. In der App entkoppeln und neu koppeln. |
 
 **Ereignisanzeige:** *Windows-Protokolle → Anwendung*, Quelle **FernSperre**. Dort schreibt der Anmeldebaustein mit:
@@ -418,7 +499,7 @@ javac -encoding UTF-8 -d $env:TEMP\fsjava android\app\src\main\java\de\notnixxus
 java -cp $env:TEMP\fsjava TestClient (Get-Content $env:TEMP\fstest\code.txt)
 ```
 
-Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#aus`, `#startet`, `#programme`, `#koppeln`.
+Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#aus`, `#startet`, `#programme`, `#koppeln`, `#fernsteuern`. Der Fernsteuer-Bildschirm selbst ist nativ (Java) und lässt sich nur in der echten App sehen.
 
 ---
 
@@ -431,7 +512,18 @@ FernSperre-Quellcode/
 │  ├─ Program.cs              Einstieg: Einrichtung, /dienst, /agent, /verwaltung, /testserver
 │  ├─ Service.cs              Windows-Dienst, Sperren/Entsperren, Herunterfahren, Admin-Pipe
 │  ├─ Core.cs                 Netzwerk, Koppeln, Protokoll, Befehle, Aussperren
+│  ├─ Access.cs               Rechte, Gäste, Fristen, Prüfung der Befehle ans Hintergrundprogramm
+│  ├─ LocalSession.cs         Zustimmung am PC für Werkzeuge und Dateien
+│  ├─ FolderShare.cs          Dateiaustausch mit einem gewählten Ordner
+│  ├─ DesktopTools*.cs        Werkzeuge: Folien, Diagnose, Windows-Updates
 │  ├─ Agent.cs                Hintergrundprogramm: Programme, Fenster, Hinweise
+│  ├─ Remote.cs               Fernsteuerung: verschlüsselter Kanal und Nachrichtenarten
+│  ├─ RemoteSession.cs        Fernsteuerung im Dienst: Regeln, Weiterleitung, Ende
+│  ├─ RemoteAgent.cs          Fernsteuerung beim Benutzer: Bildschirmbilder, Maus, Tasten, Hinweis
+│  ├─ PowerTimer.cs           Timer: Herunterfahren / Energie sparen nach Zeit, Netzwerkruhe, Programmende
+│  ├─ SysMon.cs               Systemmonitor im Dienst (CPU, RAM, GPU, Netz, Laufwerke)
+│  ├─ Procs.cs                Taskmanager beim Benutzer
+│  ├─ Audio.cs                Lautstärke, Programm-Lautstärke, Mikrofon, Medientasten
 │  ├─ Admin.cs                Verwaltung
 │  ├─ Setup.cs                Installieren, Aktualisieren, Entfernen
 │  ├─ Store.cs                verschlüsselter Speicher (DPAPI)
@@ -442,7 +534,7 @@ FernSperre-Quellcode/
 ├─ android/                   App (Java + WebView, ohne Fremdbibliotheken, minSdk 30)
 │  └─ app/src/main/
 │     ├─ assets/index.html    gesamte Oberfläche
-│     └─ java/…/fernsperre/   MainActivity, Proto, KeyVault, Updater, UpdateReceiver, Wake
+│     └─ java/…/fernsperre/   MainActivity, RemoteActivity, RemoteChannel, Proto, KeyVault, Profiles, ShareBridge, LockWidget, Updater, Wake …
 ├─ test/                      Protokolltest, DLL-Test, Vorschau
 └─ docs/bilder/               Bilder für diese Anleitung
 ```
@@ -454,7 +546,12 @@ FernSperre-Quellcode/
 - **Nur Windows 10/11 (x64) und Android 11 oder neuer.**
 - **Nach einem Neustart oder dem Starten** muss sich einmal jemand am PC anmelden, bevor Entsperren per Handy wieder geht.
 - **PC starten** braucht ein LAN-Kabel am PC und klappt nur aus demselben WLAN. Von unterwegs startet man den PC über die App des Routers.
-- **Fenster von Programmen mit Adminrechten** lassen sich nicht schließen oder nach vorne holen. Windows schützt sie vor normalen Programmen.
+- **Fenster von Programmen mit Adminrechten** lassen sich nicht schließen, nach vorne holen oder fernsteuern. Windows schützt sie vor normalen Programmen.
+- **Fernsteuern** geht nur bei entsperrtem PC. Benutzerkontensteuerung, Strg+Alt+Entf und der Sperrbildschirm lassen sich nicht fernbedienen. Ton wird nicht übertragen. Dateien gehen über den Bereich **Dateien**, nicht über die Fernsteuerung.
+- **Keine Prozessor-Temperatur und keine Lüfter** im Systemmonitor (siehe oben). **Kein virtueller Gamecontroller**: das bräuchte einen fremden Kerneltreiber (ViGEmBus), der nicht mehr gepflegt wird.
+- **Medientasten** gehen nur bei entsperrtem PC. Den laufenden Titel kennt die App nur von Spotify.
+- **Energie sparen** per Timer kann auf Geräten mit „Modern Standby“ (viele neuere Laptops) unzuverlässig sein; dort lieber Herunterfahren.
+- **Benachrichtigungen bei geschlossener App** gibt es nicht: dafür bräuchte es einen Server im Internet, und den gibt es bei FernSperre absichtlich nicht.
 - **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
 - **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
 - **Der Rechner muss erreichbar sein:** im selben Netz oder über Tailscale. Einen Weg über das offene Internet gibt es absichtlich nicht.

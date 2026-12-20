@@ -17,14 +17,14 @@ namespace FernSperre
         sealed class Host : IHost
         {
             public bool? IsLocked = false;
-            public Action DuringCapture;
-            public int Captures;
             public string CancelError;
             public bool Test { get { return true; } }
             public bool AgentAvailable { get { return true; } }
             public bool? Locked() { return IsLocked; }
             public void Notify(string text) { }
             public string Unlock(Cred c) { throw new NotSupportedException(); }
+            public string Sleep() { throw new NotSupportedException(); }
+            public Stream RemoteAgent(string deviceName, out string err) { err = "test"; return null; }
             public string Power(string action, int delay, string comment)
             {
                 return action == "cancel" ? CancelError : null;
@@ -33,10 +33,7 @@ namespace FernSperre
             public Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeout)
             {
                 if (req.Str("op") == "close") return Json.Ok("title", "Private document");
-                if (req.Str("op") != "shot") throw new NotSupportedException();
-                Captures++;
-                DuringCapture?.Invoke();
-                return Json.Ok("title", "Private document", "state", "ok", "img", "frame");
+                throw new NotSupportedException();
             }
         }
 
@@ -52,34 +49,11 @@ namespace FernSperre
             if (!success) failures++;
         }
 
-        static void LiveView()
+        static void Audit()
         {
             var host = new Host();
             var core = new Core(host);
-            var shot = new object[] { "cmd", "shot", "h", 1 };
-            foreach (bool? state in new bool?[] { null, true })
-            {
-                host.IsLocked = state;
-                var denied = Command(core, shot);
-                Check(!denied.ContainsKey("img") && host.Captures == 0,
-                    state == null ? "unknown session skips capture" : "locked session skips capture");
-                host.Captures = 0;
-            }
-            host.IsLocked = false;
-            host.DuringCapture = () => host.IsLocked = true;
-            Check(!Command(core, shot).ContainsKey("img"), "discard a frame if the PC locks during capture");
-            host.IsLocked = false;
-            host.DuringCapture = () => Store.S.LiveOff = true;
-            Check(!Command(core, shot).ContainsKey("img"), "discard a frame if live view is disabled");
-            Store.S.LiveOff = false;
-            host.DuringCapture = () => Store.S.RemoteEnabled = false;
-            Check(!Command(core, shot).ContainsKey("img"), "discard a frame if access is paused");
-            Store.S.RemoteEnabled = true;
-            host.DuringCapture = () => Store.S.Devices.Remove(Phone);
-            Check(!Command(core, shot).ContainsKey("img"), "discard a frame if pairing is revoked");
-            Store.S.Devices.Add(Phone);
-            host.DuringCapture = null;
-            Check(Command(core, shot).Str("img") == "frame", "unlocked session returns a frame");
+            Check(Command(core, "cmd", "shot", "h", 1).Bool("ok") == false, "live view is gone");
             Command(core, "cmd", "close", "h", 1);
             string log = Log.Tail(20);
             Check(log.Contains(Phone.Name) && !log.Contains("Private document"), "audit actions without window titles");
@@ -125,7 +99,7 @@ namespace FernSperre
             try
             {
                 Log.Init(dir.FullName);
-                LiveView();
+                Audit();
                 Countdown();
                 AdminStatus();
             }

@@ -72,6 +72,7 @@ namespace FernSperre
             core.Start(IPAddress.IPv6Any, K.Port);
             new Thread(AgentLoop) { IsBackground = true, Name = "agent-pipe" }.Start();
             new Thread(AdminLoop) { IsBackground = true, Name = "admin-pipe" }.Start();
+            new Thread(PanicLoop) { IsBackground = true, Name = "panic-pipe" }.Start();
             timer = new Timer(_ => EnsureAgent(), null, 2000, 20000);
         }
 
@@ -165,7 +166,10 @@ namespace FernSperre
         bool CanDispatch(AgentConn agent, Dictionary<string, object> req)
         {
             if (stopping || agent != CurrentAgent()) return false;
-            if (req.Str("op") == "notify") return true;
+            string op = req.Str("op");
+            if (op == "notify") return true;
+            // built by the service itself, never from a phone's payload (tools/share force their own op)
+            if (req.Bool("internal") == true && (op == "lock" || op == "remote-start")) return true;
             var locked = Locked();
             lock (Store.L) return Access.AuthorizeAgent(req, locked);
         }
@@ -208,6 +212,44 @@ namespace FernSperre
 
         public bool? Locked() { return Native.SessionLocked(Native.ConsoleSession()); }
 
+        // ------------------------------------------------------------------ remote control: pipe to the agent
+        // A new pipe with a random name per session (nobody can sit on it beforehand). Only the agent of the
+        // console session may connect: same ACL as the agent pipe, plus a check of program and session.
+        public Stream RemoteAgent(string deviceName, out string err)
+        {
+            err = null;
+            uint s = Native.ConsoleSession();
+            if (CurrentAgent() == null) { err = "Das Hintergrundprogramm am PC ist nicht erreichbar."; return null; }
+            string name = K.RemotePipe + "." + Crypto.Hex(Crypto.Rand(8));
+            NamedPipeServerStream p = null;
+            try
+            {
+                p = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous, 1 << 20, 1 << 20, AgentPipeSecurity());
+                var wait = p.WaitForConnectionAsync();
+                var res = AgentCall(Json.Obj("op", "remote-start", "pipe", name, "device", deviceName, "internal", true), 5000);
+                if (res.Bool("ok") != true) { err = res.Str("err") ?? "Das Hintergrundprogramm konnte die Fernsteuerung nicht starten."; p.Dispose(); return null; }
+                if (!wait.Wait(8000)) { err = "Das Hintergrundprogramm meldet sich nicht."; p.Dispose(); return null; }
+                uint pid, sess;
+                if (!Native.GetNamedPipeClientProcessId(p.SafePipeHandle, out pid) ||
+                    !Native.GetNamedPipeClientSessionId(p.SafePipeHandle, out sess) ||
+                    sess != s || !K.SamePath(Native.ProcessImage(pid), K.InstallExe))
+                {
+                    Log.W("WARNUNG: Fremdes Programm an der Fernsteuerungs-Leitung – abgewiesen.");
+                    err = "Sicherheitsprüfung am PC fehlgeschlagen.";
+                    p.Dispose();
+                    return null;
+                }
+                return p;
+            }
+            catch (Exception ex)
+            {
+                if (p != null) try { p.Dispose(); } catch { }
+                err = "Fernsteuerung am PC nicht startbar: " + ex.Message;
+                return null;
+            }
+        }
+
         // ------------------------------------------------------------------ shutdown / restart (as SYSTEM, works while locked)
         public string Power(string action, int delaySec, string comment)
         {
@@ -230,6 +272,21 @@ namespace FernSperre
                 }
             }
             catch (Exception ex) { return "Herunterfahren nicht möglich: " + ex.Message; }
+        }
+
+        [System.Runtime.InteropServices.DllImport("powrprof.dll", SetLastError = true)]
+        static extern bool SetSuspendState(bool hibernate, bool force, bool disableWakeEvent);
+
+        public string Sleep()
+        {
+            if (!Native.EnablePrivilege("SeShutdownPrivilege")) return "Windows erlaubt dem Dienst den Energiesparmodus nicht.";
+            // returns only after the PC wakes up again
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                if (!SetSuspendState(false, false, false))
+                    Log.W("Energiesparmodus fehlgeschlagen (Fehler " + System.Runtime.InteropServices.Marshal.GetLastWin32Error() + ")");
+            });
+            return null;
         }
 
         // ------------------------------------------------------------------ unlock via credential provider
@@ -382,6 +439,36 @@ namespace FernSperre
                 p.Dispose();
             }
         }
+        // ------------------------------------------------------------------ emergency stop from the tray icon
+        // No admin rights and no question asked: whoever sits at the PC must be able to stop remote access at once.
+        // It only ever switches things off; switching on again needs the Verwaltung (admin).
+        void PanicLoop()
+        {
+            while (!stopping)
+            {
+                NamedPipeServerStream p = null;
+                try
+                {
+                    p = new NamedPipeServerStream(K.PanicPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous, 256, 256, AgentPipeSecurity());
+                    p.WaitForConnection();
+                    uint pid;
+                    string image = Native.GetNamedPipeClientProcessId(p.SafePipeHandle, out pid) ? Native.ProcessImage(pid) : null;
+                    if (K.SamePath(image, K.InstallExe))
+                    {
+                        core.Panic("Taskleisten-Symbol am PC", false);
+                        try { p.WriteByte(1); p.Flush(); } catch { }
+                    }
+                    else Log.W("Notfall-Leitung: fremdes Programm abgewiesen (" + (image ?? "?") + ")");
+                }
+                catch (Exception ex)
+                {
+                    if (!stopping) { Log.W("Notfall-Leitung: " + ex.Message); Thread.Sleep(1000); }
+                }
+                finally { if (p != null) try { p.Dispose(); } catch { } }
+            }
+        }
+
         // ------------------------------------------------------------------ admin window (elevated only)
         static PipeSecurity AdminPipeSecurity()
         {
@@ -451,34 +538,59 @@ namespace FernSperre
             switch (r.Str("cmd"))
             {
                 case "status":
+                {
                     // Pair confirmation holds the pairing lock before taking Store.L.
                     var pairing = core.PairingStatus();
                     var addresses = Core.Addresses();
                     bool agent = AgentAvailable;
+                    var sessions = core.Sessions();
                     lock (Store.L)
                         return Json.Ok(
-                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "live", !s.LiveOff,
+                            "remote", s.RemoteEnabled, "unlock", s.UnlockEnabled, "control", s.ControlOn, "ask", s.ControlAsk,
                             "cred", s.Cred == null ? null : (s.Cred.Domain + "\\" + s.Cred.User),
                             "pin", s.PinHash != null, "pinFails", s.PinFails,
                             "devices", s.Devices.Select(Access.Describe).ToList(),
                             "addresses", addresses, "port", K.Port, "agent", agent,
-                            "pairing", pairing);
+                            "pairing", pairing, "sessions", sessions);
+                }
                 case "pair-start":
-                    return Json.Ok("code", core.StartPairing(r.Bool("guest") == true));
+                {
+                    bool guest = r.Bool("guest") == true;
+                    var perms = r.ContainsKey("perms") ? Perm.Clean(r["perms"] as System.Collections.IEnumerable) : null;
+                    return Json.Ok("code", core.StartPairing(guest, perms, (int)(r.Long("hours") ?? 0)));
+                }
                 case "access":
                     lock (Store.L) return Access.Configure(r, who);
-                case "pause-all":
+                case "set-perms":
                 {
+                    string id = r.Str("id");
                     lock (Store.L)
                     {
-                        s.RemoteEnabled = false;
+                        var d = s.Devices.FirstOrDefault(x => x.Id == id);
+                        if (d == null) return Json.Err("Gerät nicht gefunden.");
+                        if (!r.ContainsKey("perms")) return Json.Err("Rechte fehlen.");
+                        var perms = Perm.Clean(r["perms"] as System.Collections.IEnumerable);
+                        if (d.Guest) perms.Remove(Perm.Unlock);
+                        d.Rights = perms.ToArray();
+                        long hours = r.Long("hours") ?? -1;
+                        if (hours == 0) d.GuestUntil = 0;
+                        else if (hours > 0) d.GuestUntil = K.NowMs() + Math.Min(hours, 24 * 90) * 3600000L;
+                        long idle = r.Long("idle") ?? -1;
+                        if (idle >= 0 && idle <= 1440 && !d.Guest) d.IdleMinutes = (int)idle;
+                        d.LastAction = K.NowMs();
                         Access.Invalidate();
-                        Log.W("Alle Fernzugriffe pausiert (" + who + ")");
+                        Store.Save();
+                        Log.W("Rechte von " + d.Name + " geändert: " + Perm.Describe(d) +
+                              (d.GuestUntil != 0 ? ", gültig bis " + K.Local(d.GuestUntil).ToString("dd.MM. HH:mm") : ", unbegrenzt") + " (" + who + ")");
                     }
-                    string error = core.StopPending();
-                    lock (Store.L) Store.Save();
-                    return error == null ? Json.Ok() : Json.Err("Pausiert. Timer konnte nicht gestoppt werden. " + error);
+                    return Json.Ok();
                 }
+                case "end-remote":
+                    return core.EndRemote("Am PC in der Verwaltung beendet.") ? Json.Ok() : Json.Err("Gerade steuert niemand diesen PC.");
+                case "pause-all":
+                case "panic":
+                    core.Panic("Verwaltung (" + who + ")", false);
+                    return Json.Ok();
                 case "pair-status":
                     return Json.Ok("pairing", core.PairingStatus());
                 case "pair-cancel":
@@ -503,11 +615,13 @@ namespace FernSperre
                     {
                         var rem = r.Bool("remote");
                         var unl = r.Bool("unlock");
-                        if (rem != null || unl != null || r.Bool("live") != null) Access.Invalidate();
+                        if (rem != null || unl != null || r.Bool("control") != null) Access.Invalidate();
                         if (rem != null) { s.RemoteEnabled = rem.Value; Log.W("Fernzugriff " + (rem.Value ? "aktiviert" : "pausiert") + " (" + who + ")"); }
                         if (unl != null) { s.UnlockEnabled = unl.Value; Log.W("Entsperren per Handy " + (unl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
-                        var live = r.Bool("live");
-                        if (live != null) { s.LiveOff = !live.Value; Log.W("Live-Ansicht von Fenstern " + (live.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
+                        var ctl = r.Bool("control");
+                        if (ctl != null) { s.ControlOn = ctl.Value; Log.W("Fernsteuerung " + (ctl.Value ? "erlaubt" : "verboten") + " (" + who + ")"); }
+                        var ask = r.Bool("ask");
+                        if (ask != null) { s.ControlAsk = ask.Value; Log.W("Fernsteuerung am PC bestätigen: " + (ask.Value ? "an" : "aus") + " (" + who + ")"); }
                         Store.Save();
                     }
                     return Json.Ok();

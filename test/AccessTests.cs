@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Reflection;
 
@@ -18,6 +19,8 @@ namespace FernSperre
             public bool? Locked() { return Session; }
             public void Notify(string text) { }
             public string Unlock(Cred c) { throw new NotSupportedException(); }
+            public string Sleep() { throw new NotSupportedException(); }
+            public Stream RemoteAgent(string deviceName, out string err) { err = "test"; return null; }
             public string Power(string action, int delay, string comment) { Delay = delay; return null; }
             public Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeout)
             {
@@ -67,7 +70,7 @@ namespace FernSperre
                 "legacy clients cannot use tools or share");
             Set(new[] { "lock" });
             Check(Run("lock").Bool("ok") == true && Run("apps").Bool("ok") == false && Run("windows").Bool("ok") == false
-                && Run("shot", "h", 1).Bool("ok") == false && Run("power", "action", "restart").Bool("ok") == false,
+                && Run("remote-open").Bool("ok") == false && Run("power", "action", "restart").Bool("ok") == false,
                 "lock-only device cannot control other features");
             Set(new[] { "tools" });
             s = Run("status");
@@ -113,11 +116,29 @@ namespace FernSperre
             Check(Run("lock").Bool("ok") == false, "removed device loses access");
 
             Set();
-            Access.Guest(phone, K.NowMs());
-            Check(phone.IdleMinutes == 10 && phone.GuestUntil > K.NowMs() && Run("lock").Bool("ok") == true
+            Access.Guest(phone, K.NowMs(), null, 0);
+            Check(phone.GuestUntil > K.NowMs() && Run("lock").Bool("ok") == true
                 && Run("apps").Bool("ok") == false && Run("tools", "action", "list").Bool("ok") == false,
                 "guest pairing starts restricted without a window of full rights");
             Check(Access.Describe(phone).Bool("active") == true, "local status identifies an active device");
+            Set();
+            Access.Guest(phone, K.NowMs(), new[] { "unlock", "lock", "media" }, 2);
+            Check(!Access.Granted(phone, "unlock") && Run("unlock", "pw", "x").Bool("ok") == false && Run("panic").Bool("ok") == false
+                && Store.S.RemoteEnabled && phone.GuestUntil <= K.NowMs() + 2 * 3600000L + 1000,
+                "guest never unlocks, cannot trigger the emergency stop and ends on time");
+            Check(Run("audio").Bool("ok") == true && Run("sysinfo").Bool("ok") == false && Run("timer", "mode", "time", "action", "sleep", "minutes", 5).Bool("ok") == false
+                && Run("procs").Bool("ok") == false, "guest rights limit media, system and timer");
+            Check(Run("status").Bool("guest") == true && !Run("status").ContainsKey("devices"), "guest does not see the device list");
+            Set(new[] { "lock" });
+            Check(Run("status").ContainsKey("devices") && Run("panic").Bool("ok") == true && !Store.S.RemoteEnabled
+                && Run("lock").Bool("ok") == false, "owner phone triggers the emergency stop and access ends");
+            Set(new[] { "system", "media" });
+            var media = (Dictionary<string, object>)Run("audio")["request"];
+            Check(media != null && media.Str("deviceId") == "first" && Access.AuthorizeAgent(media, true)
+                && Access.AuthorizeAgent((Dictionary<string, object>)Run("procs")["request"], true),
+                "agent commands carry the device and its rights");
+            var other = new Dictionary<string, object>(media); other["op"] = "launch";
+            Check(!Access.AuthorizeAgent(other, false), "agent refuses an op the device may not use");
             Set(new[] { "share" });
             var request = (Dictionary<string, object>)Run("share", "action", "list")["request"];
             Check(Access.AuthorizeAgent(request, false) && !Access.AuthorizeAgent(request, null)

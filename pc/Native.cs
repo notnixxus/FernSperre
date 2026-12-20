@@ -44,7 +44,31 @@ namespace FernSperre
         public static extern bool CreateProcessAsUser(IntPtr token, string app, StringBuilder cmd, IntPtr pa, IntPtr ta,
             bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
 
-        public const uint TOKEN_QUERY = 0x0008, TOKEN_DUPLICATE = 0x0002;
+        public const uint TOKEN_QUERY = 0x0008, TOKEN_DUPLICATE = 0x0002, TOKEN_ADJUST_PRIVILEGES = 0x0020;
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        struct TOKEN_PRIVILEGES { public uint Count; public long Luid; public uint Attributes; }
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool LookupPrivilegeValue(string system, string name, out long luid);
+        [DllImport("advapi32.dll", SetLastError = true)]
+        static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TOKEN_PRIVILEGES p, int len, IntPtr prev, IntPtr retLen);
+        [DllImport("kernel32.dll")]
+        static extern IntPtr GetCurrentProcess();
+
+        /// Switches on a privilege the process token already holds (e.g. SeShutdownPrivilege for SYSTEM).
+        public static bool EnablePrivilege(string name)
+        {
+            IntPtr tok;
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out tok)) return false;
+            try
+            {
+                var tp = new TOKEN_PRIVILEGES { Count = 1, Attributes = 2 /*SE_PRIVILEGE_ENABLED*/ };
+                if (!LookupPrivilegeValue(null, name, out tp.Luid)) return false;
+                if (!AdjustTokenPrivileges(tok, false, ref tp, Marshal.SizeOf(typeof(TOKEN_PRIVILEGES)), IntPtr.Zero, IntPtr.Zero)) return false;
+                return Marshal.GetLastWin32Error() == 0; // ERROR_NOT_ALL_ASSIGNED = 1300
+            }
+            finally { CloseHandle(tok); }
+        }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct STARTUPINFO

@@ -15,6 +15,8 @@ namespace FernSperre
         public const string AgentPipe = "FernSperre.Agent";
         public const string AdminPipe = "FernSperre.Admin";
         public const string CpPipe = "FernSperre.CP";
+        public const string RemotePipe = "FernSperre.Remote"; // + "." + 16 random hex digits per session
+        public const string PanicPipe = "FernSperre.Notfall";
         public const string CpClsid = "{37B19A62-3F27-4670-9AEB-499671D1E7E0}";
         public const string FirewallRule = "FernSperre";
 
@@ -33,6 +35,11 @@ namespace FernSperre
         public static long NowMs()
         {
             return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        }
+
+        public static DateTime Local(long epochMs)
+        {
+            return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(epochMs).ToLocalTime();
         }
 
         public static bool SamePath(string a, string b)

@@ -11,8 +11,8 @@ android {
         applicationId 'de.notnixxus.fernsperre'
         minSdk 30
         targetSdk 37
-        versionCode 13
-        versionName '1.10.1'
+        versionCode 15
+        versionName '1.13'
     }
     signingConfigs {
         release {
