@@ -189,12 +189,16 @@ namespace FernSperre
         static string state = "idle", stateMsg; // idle | busy | done | failed
         static Thread worker;
 
+        /// Tests only: the next check asks GitHub again.
+        public static void ForgetCheck() { lock (L) checkedAt = 0; }
+
         public static Release Latest(bool force, out string err)
         {
             lock (L)
             {
                 long now = K.NowMs();
-                if (!force && checkedAt > 0 && now - checkedAt < 30 * 60000) { err = latestErr; return latest; }
+                // at most once a minute even on request: GitHub allows 60 anonymous queries per hour
+                if (checkedAt > 0 && now - checkedAt < (force ? 60000 : 30 * 60000)) { err = latestErr; return latest; }
             }
             Release r = null;
             string e;
@@ -285,6 +289,7 @@ namespace FernSperre
                 File.Delete(f);
                 foreach (var old in Directory.GetFiles(Dir, "FernSperre-*.exe")) { try { File.Delete(old); } catch { } }
                 if (lines[0] == "ok") SetState("done", "Aktualisiert auf " + CurrentName + ".");
+                else if (lines[0] == "neustart") SetState("done", "Version " + (lines.Length > 1 ? lines[1] : "?") + " ist installiert und wird nach dem nächsten Neustart des PCs aktiv.");
                 else SetState("failed", "Update fehlgeschlagen, die bisherige Version läuft weiter: " + (lines.Length > 1 ? lines[1] : "?"));
             }
             catch { }

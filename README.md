@@ -16,7 +16,7 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 - [Downloads](#downloads)
 - [Aktueller Stand im Quellcode](#aktueller-stand-im-quellcode)
-- [Neu in 1.10.1 Alpha](#neu-in-1101-alpha)
+- [Ältere Versionen](#ältere-versionen)
 - [Was FernSperre kann](#was-fernsperre-kann)
 - [So sieht es aus](#so-sieht-es-aus)
 - [Einrichten in 5 Schritten](#einrichten-in-5-schritten)
@@ -35,68 +35,27 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 
 ## Downloads
 
-| Version | Windows | Android |
-|---|---|---|
-| **Stabil** | [v1.10.0 – EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.0/FernSperre.exe) | [v1.9.1 – APK](https://github.com/notnixxus/FernSperre/releases/download/v1.9.1/FernSperre.apk) |
-| **1.10.1 Alpha** | [EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre.exe) | [Alpha-APK](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre-Alpha.apk) |
+**[Neueste Version](https://github.com/notnixxus/FernSperre/releases/latest)**: dort `FernSperre.exe` für den PC und die APK für das Handy. Ab 1.15 aktualisieren sich beide danach aus der App heraus (siehe [Updates aus der App](#updates-aus-der-app)).
 
-[Alle Releases](https://github.com/notnixxus/FernSperre/releases) · [SHA-256-Prüfsummen für die Alpha](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/SHA256SUMS.txt)
+[Alle Releases](https://github.com/notnixxus/FernSperre/releases)
 
 **Windows 10/11 (x64) · Android 11 oder neuer**
 
 ## Aktueller Stand im Quellcode
 
-`main` ist schlanker als die 1.10.1 Alpha (PC-Programm 1.15.0, App 1.15). **Neu in 1.15:** PC-Programm und App lassen sich aus der App heraus aktualisieren (siehe [Updates aus der App](#updates-aus-der-app)). Dabei geblieben sind Sperren, Entsperren, Starten, Ausschalten mit Timer, Programme, Fenster, die **Fernsteuerung**, Rechte und Gäste, Notfall-Stopp, mehrere PC-Profile und das Widget. **Für diesen Stand gibt es noch kein Release und noch keinen Test auf echter Hardware.** Wer ihn nutzen will, baut ihn selbst (siehe [Selbst bauen](#selbst-bauen)).
+`main` ist schlanker als die 1.10.1 Alpha (PC-Programm 1.16.0, App 1.16). **Neu in 1.15:** PC-Programm und App lassen sich aus der App heraus aktualisieren (siehe [Updates aus der App](#updates-aus-der-app)). Dabei geblieben sind Sperren, Entsperren, Starten, Ausschalten mit Timer, Programme, Fenster, die **Fernsteuerung**, Rechte und Gäste, Notfall-Stopp, mehrere PC-Profile und das Widget. **Getestet ist er mit automatischen Tests und einem Protokolltest gegen den Testserver, noch nicht auf echter Hardware.**
 
 Was sich gegenüber der Alpha ändert:
 
 - Die **Live-Ansicht** ist weg. An ihre Stelle tritt die **Fernsteuerung** (Bildschirm sehen und mit Fingern und Tastatur bedienen), auch direkt im Reiter **Fenster**.
-- **Entfernt:** Dateiaustausch, Medien- und Lautstärkesteuerung, Systemmonitor, Taskmanager und die Werkzeuge (Folien, Diagnose, Updates). Weniger Funktionen heißt auch weniger, was angegriffen werden kann.
+- **Entfernt:** Dateiaustausch, Medien- und Lautstärkesteuerung, Systemmonitor, Taskmanager und die Werkzeuge (Folien, Diagnose, Windows-Update-Status). Weniger Funktionen heißt auch weniger, was angegriffen werden kann.
 - Die Rechte heißen jetzt: Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster, Fernsteuern. Handys, die schon vor den Rechten gekoppelt waren, behalten alle sechs.
 - **Gäste** werden nach Ablauf automatisch entfernt. Andere Handys mit Ablaufzeit bleiben gekoppelt, dürfen danach aber nichts mehr, bis du den Zugang am PC verlängerst.
 - Der Knopf **Notfall-Stopp** ersetzt „Alles pausieren“: Fernzugriff aus, Fernsteuerung beendet, Kopplung, Timer und geplantes Herunterfahren abgebrochen.
 
-## Neu in 1.10.1 Alpha
+## Ältere Versionen
 
-*Dieser Abschnitt beschreibt die veröffentlichte Alpha. Dateiaustausch und Werkzeuge sind im aktuellen Quellcode wieder entfernt.*
-
-Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-alpha) erweitert FernSperre um Dateiaustausch, Werkzeuge und mehrere PC-Profile. Die Android-App „FernSperre Alpha“ kann parallel zur regulären App installiert werden und erhält eine eigene Kopplung. Die Alpha-EXE aktualisiert die vorhandene FernSperre-Installation am PC einschließlich Windows-Dienst und Anmeldebaustein.
-
-| Funktion | Möglichkeiten |
-|---|---|
-| 📁 **Dateien und Ordner** | Austauschordner durchsuchen, ausgewählte Dateien und Ordner in beide Richtungen übertragen, suchen, Favoriten für die Sitzung, kleine Bilder und Texte als Vorschau ansehen. |
-| ⏸️ **Übertragungen** | Fortschritt, Pause und Abbruch, Teilen aus anderen Android-Apps, neue Uploads umbenennen oder während der Freigabe zurückholen. |
-| 🖥️ **Live-Ansicht und Werkzeuge** | Zoom, Schwenken, Fensteraktionen, Wiedergabe- und Lautstärkesteuerung, PowerPoint-Folien im Vordergrund und Mikrofonstummschaltung. Im aktuellen Quellcode ist die Live-Ansicht durch die Fernsteuerung ersetzt. |
-| 📊 **Systemdiagnose** | CPU, GPU, RAM, Netzwerk, Laufwerke, Sensoren und Windows-Update-Status, soweit Windows die Werte liefert. |
-| ⏱️ **Timer** | Neustart oder Herunterfahren mit 30 Sekunden bis zwei Stunden Vorlauf, inklusive Abbruch. |
-| 📱 **Mehrere PCs** | Eigene Profile mit Symbol, Farbe und Programmfavoriten, Homescreen-Widget und Benachrichtigungen. |
-| 🔐 **Gerätesicherheit** | Individuelle Rechte, Gastzugang, Inaktivitätslimit und sofortiges Pausieren des Fernzugriffs. |
-
-### Dateien zwischen PC und Handy übertragen
-
-1. Installiere die Alpha-EXE und die separate Alpha-APK, anschließend kopple das Handy.
-2. Wähle am PC unter **Gekoppelte Handys → Rechte…** das Recht **Dateifreigabe**. Für Medien und Diagnose gibt es das separate Recht **Werkzeuge**.
-3. Tippe auf dem Handy unter **Dateien** auf **Ordner öffnen**. Bestätige am entsperrten PC die Anfrage, wähle einen Austauschordner und öffne ihn am Handy erneut.
-4. Zum Senden wählst du Dateien, Fotos oder einen Ordner am Handy und bestätigst **Senden**. Zum Empfangen wählst du einen Zielordner am Handy und anschließend **Speichern** oder **Ordner sichern** beim gewünschten PC-Eintrag.
-
-Die Freigabe endet nach zehn Minuten oder über **Sofort beenden** am PC. Es kann jeweils eine Datei- oder Werkzeugsitzung aktiv sein. Pro Übertragung sind bis zu 500 unterstützte Dateien und 512 MiB möglich. Pro PC-Freigabe sind maximal 512 MiB Upload möglich. Leere Ordner, versteckte Dateien und nicht unterstützte Formate werden ausgelassen. Vorhandene PC-Dateien werden vor Überschreiben geschützt.
-
-### Alpha testen und später den Originalschlüssel nachtragen
-
-Die Alpha wurde mit einer eigenen Android-Signatur gebaut. Für ein späteres Update der regulären APK benötigst du den ursprünglichen Keystore und Alias. Kopiere dafür lokal `android/signing.properties.example` nach `android/signing.properties`, trage die Daten des Originalschlüssels ein und baue die reguläre App aus den Alpha-Quellen neu. Die lokale Konfigurationsdatei und der Schlüssel bleiben außerhalb von Git. Bei der regulären App bleiben Paketname und Signatur für ein Update identisch.
-
-[Ausführliche Alpha-Anleitung mit Signierung, Build und Testablauf](https://github.com/notnixxus/FernSperre/blob/v1.10.1-alpha/docs/alpha-1.10.1.md)
-
-| Automatische Prüfung beim Alpha-Release | Ergebnis |
-|---|---|
-| Kernlogik, Berechtigungen, Dateien, Werkzeuge und Profile | 131 Prüfungen bestanden |
-| Protokolltest mit der fertigen Windows-EXE | 32 Prüfungen bestanden |
-| Oberfläche mit simulierter Gegenstelle | Bestanden |
-| APK-Signatur und erneute SHA-256-Prüfung der GitHub-Downloads | Bestanden |
-
-Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Freie Maus- und Tastatursteuerung, automatische Synchronisierung, Streaming und dedizierte OBS-/Spotify-Anbindungen waren damals weitere Entwicklungsideen; Maus und Tastatur gibt es im aktuellen Quellcode über die Fernsteuerung.
-
-[Alpha-Quellcode und Hinweise](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha) · [Pull Request #2](https://github.com/notnixxus/FernSperre/pull/2)
+Die 1.10.1 Alpha und die 1.13 Alpha hatten noch Dateiaustausch (Ordner freigeben), Medien- und Lautstärkesteuerung, Systemdiagnose und Werkzeuge. **Diese Funktionen sind entfernt.** Wer noch eine dieser Versionen nutzt, installiert einmal die aktuelle EXE und APK. Danach sind sie weg, und die Rechte „Dateifreigabe“, „Medien“, „System“ und „Werkzeuge“ werden beim ersten Start gelöscht.
 
 ---
 
@@ -404,7 +363,7 @@ Jede `FernSperre.exe` bringt die passende App mit. Ist sie neuer als die App auf
 
 **Ein Release veröffentlichen, damit die Updates ankommen**
 
-- Tag `vX.Y.Z`, genau passend zur Version in `pc/Program.cs` (`AssemblyFileVersion`), zum Beispiel `v1.15.0`.
+- Tag `vX.Y.Z`, genau passend zur Version in `pc/Program.cs` (`AssemblyFileVersion`), zum Beispiel `v1.16.0`.
 - Dateien: `FernSperre.exe` und `SHA256SUMS.txt` (Zeile `<sha256>  FernSperre.exe`). Die APK steckt schon in der EXE.
 - Nicht als „Pre-release“ und nicht als Entwurf markieren. Der PC nimmt nur das Release, das GitHub als „Latest“ führt.
 - Der PC fragt GitHub ohne Anmeldung. Das klappt nur, solange dieses Repository öffentlich ist. Wird es privat, findet der PC keine Updates mehr.

@@ -94,6 +94,14 @@ public class TestClient {
         check(wins.contains("\"windows\""), "Fensterliste: " + (wins.split("\"title\"").length - 1) + " Fenster");
         String lock = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"lock\"}", null);
         check(lock.contains("Test: würde sperren"), "Sperren (Testmodus)");
+
+        // PC self-update: offer comes from GitHub (may fail without network), installing never happens in test mode
+        String pui = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"pc-update-info\"}", null);
+        check(pui.contains("\"current\":\"") && pui.contains("\"ok\":true"), "PC-Update: Version und Angebot abgefragt: " + pui.replaceAll("\"notes\":\"[^\"]*\"", "\"notes\":…"));
+        String pu = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"pc-update\",\"tag\":\"v99.0.0\"}", null);
+        check(pu.contains("Bitte das Entsperr-Passwort"), "PC-Update ohne Passwort abgelehnt: " + pu);
+        pu = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"pc-update\",\"tag\":\"v99.0.0\",\"pw\":\"Geheim-42\"}", null);
+        check(pu.contains("\"ok\":false") && pu.contains("Testmodus"), "PC-Update im Testmodus nie installiert: " + pu);
         // The test host simulates unlock when Windows does not report an unlocked desktop.
         String unl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"unlock\"}", null);
         check(unl.contains("Bitte das Entsperr-Passwort"), "Entsperren ohne Passwort abgelehnt: " + unl);

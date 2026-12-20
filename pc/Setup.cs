@@ -112,8 +112,11 @@ namespace FernSperre
                 Thread.Sleep(1500); // let the service finish its answer to the phone
                 if (File.Exists(K.InstallExe)) File.Copy(K.InstallExe, backup, true);
                 InstallCore();
-                File.WriteAllText(result, "ok\n" + ver);
-                Log.W("PC-Update installiert: " + ver);
+                // a still locked exe is only swapped at the next restart: then say so instead of "done"
+                var now = FileVersionInfo.GetVersionInfo(K.InstallExe).FileVersion;
+                bool active = now == FileVersionInfo.GetVersionInfo(K.SelfExe).FileVersion;
+                File.WriteAllText(result, (active ? "ok" : "neustart") + "\n" + ver);
+                Log.W("PC-Update installiert: " + ver + (active ? "" : " (aktiv nach dem nächsten Neustart des PCs)"));
                 return 0;
             }
             catch (Exception ex)

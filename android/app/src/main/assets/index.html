@@ -124,24 +124,18 @@
   .setup button.primary { margin-top:24px; min-height:52px; }
   .setup .small { margin-top:14px; }
 
-  /* ---------- Medien */
+  /* ---------- Karten */
   .card { border:1px solid var(--fuge); border-radius:16px; padding:14px 14px 16px; margin-top:18px; }
   .card h2 { margin:0 0 4px; }
-  .sheet .scroll { max-height:58vh; overflow-y:auto; margin-top:10px; }
 
   /* ---------- Segmente (Timer) */
   .seg { display:flex; gap:6px; margin-top:6px; } .seg button { flex:1; padding:10px 4px; font-size:13px; min-height:40px; }
   .seg button.on { background:var(--kreide); color:#000; border-color:var(--kreide); font-weight:600; }
   select { width:100%; background:var(--schiefer); color:var(--kreide); border:1px solid var(--fuge); border-radius:12px; padding:12px; font:inherit; }
 
-  /* ---------- System */
+  /* ---------- Zeilen (gekoppelte Geräte) */
   .kv { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--fuge); }
   .kv span:first-child { color:var(--asche); flex-shrink:0; } .kv span:last-child { text-align:right; min-width:0; overflow-wrap:anywhere; }
-  .bar { height:6px; border-radius:3px; background:var(--fuge); overflow:hidden; margin-top:8px; }
-  .bar i { display:block; height:100%; background:var(--kreide); }
-  .bar.hot i { background:var(--signal); }
-  .disk { padding:12px 0; border-bottom:1px solid var(--fuge); }
-  .disk .t { display:flex; justify-content:space-between; gap:10px; }
   .tabbar button { font-size:10.5px; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before { transition:none !important; animation:none !important; } }
@@ -149,15 +143,9 @@
   .cluster button { flex:1 1 98px; padding:9px; font-size:14px }
   .cluster select, #delay { background:var(--schiefer); border:1px solid var(--fuge); color:inherit; border-radius:12px; padding:12px }
   .cluster .selected, .tabbar button.on { color:var(--accent,#f87171) }
-  .entry { padding:12px 0; border-bottom:1px solid var(--fuge); overflow-wrap:anywhere }
-  .entry .cluster { margin-bottom:0 }
-  #transfer, #readout, #where, #choice { white-space:pre-line; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
-  #readout { line-height:1.9 }
-  #progress { width:100%; accent-color:var(--accent,#f87171) }
   @media(min-width:740px) {
     .page { max-width:920px; margin:auto }
     #pPc,#pSet { max-width:640px }
-    .columns { display:grid; grid-template-columns:1fr 1fr; gap:30px }
     .tabbar button { font-size:14px }
   }
 </style>
@@ -707,10 +695,10 @@ async function pcUpdateRun(pw) {
     const s = lastStatus;
     if (!s || !s.pcVersion) return;
     const st = s.pcUpdate || '';
-    if (s.pcVersion !== from || st.startsWith('failed:')) {
+    if (s.pcVersion !== from || st.startsWith('failed:') || st.startsWith('done:')) {
       clearInterval(pcUpdWatch);
       pcUpd = null;
-      toast(st.startsWith('failed:') ? st.slice(7) : 'PC aktualisiert auf ' + s.pcVersion + '.', st.startsWith('failed:'));
+      toast(st.startsWith('failed:') ? st.slice(7) : s.pcVersion !== from ? 'PC aktualisiert auf ' + s.pcVersion + '.' : st.slice(5), st.startsWith('failed:'));
       pcUpdCheck(false);
       updChecked = false; checkUpdate(); // the new PC program brings the matching app
     }

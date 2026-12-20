@@ -31,10 +31,12 @@ namespace FernSperre
             return r;
         }
 
+        static Dictionary<string, object> Fresh() { SelfUpdate.ForgetCheck(); return SelfUpdate.Info(true); }
+
         public static int Main()
         {
             // tags and version
-            Check(SelfUpdate.Current == new Version(1, 15, 0), "own version is 1.15.0");
+            Check(SelfUpdate.Current == new Version(1, 16, 0), "own version is 1.16.0");
             Check(SelfUpdate.ParseTag("v1.16.0") == new Version(1, 16, 0) && SelfUpdate.ParseTag("1.16") == new Version(1, 16, 0)
                   && SelfUpdate.ParseTag("v1.13.0-alpha") == new Version(1, 13, 0), "tags are read");
             Check(SelfUpdate.ParseTag("latest") == null && SelfUpdate.ParseTag("v1.2.3.4") == null && SelfUpdate.ParseTag(null) == null
@@ -49,15 +51,15 @@ namespace FernSperre
 
             // release selection
             string err;
-            var p = SelfUpdate.Pick(Rel("v1.16.0"), out err);
-            Check(p != null && p.Version == new Version(1, 16, 0) && p.ExeSize == 1000 && p.Notes.Contains("Selbst"), "good release is accepted");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", pre: true), out err) == null, "prerelease is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", sums: false), out err) == null && err.Contains("SHA256SUMS"), "release without checksums is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: "https://evil.example/FernSperre.exe"), out err) == null, "foreign download address is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: Pre + "v1.15.0/FernSperre.exe"), out err) == null, "download from another release is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", exeUrl: "https://github.com/notnixxus/FernSperre-Fork/releases/download/v1.16.0/FernSperre.exe"), out err) == null,
+            var p = SelfUpdate.Pick(Rel("v1.17.0"), out err);
+            Check(p != null && p.Version == new Version(1, 17, 0) && p.ExeSize == 1000 && p.Notes.Contains("Selbst"), "good release is accepted");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", pre: true), out err) == null, "prerelease is refused");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", sums: false), out err) == null && err.Contains("SHA256SUMS"), "release without checksums is refused");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", exeUrl: "https://evil.example/FernSperre.exe"), out err) == null, "foreign download address is refused");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", exeUrl: Pre + "v1.16.0/FernSperre.exe"), out err) == null, "download from another release is refused");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", exeUrl: "https://github.com/notnixxus/FernSperre-Fork/releases/download/v1.17.0/FernSperre.exe"), out err) == null,
                   "download from another repository is refused");
-            Check(SelfUpdate.Pick(Rel("v1.16.0", size: SelfUpdate.MaxExe + 1), out err) == null, "oversized file is refused");
+            Check(SelfUpdate.Pick(Rel("v1.17.0", size: SelfUpdate.MaxExe + 1), out err) == null, "oversized file is refused");
             Check(SelfUpdate.Pick(Rel("nightly"), out err) == null, "release without version is refused");
 
             // redirects
@@ -76,27 +78,28 @@ namespace FernSperre
                 if (url.Contains("api.github.com")) return Encoding.UTF8.GetBytes(apiAnswer);
                 throw new InvalidOperationException("kein Netz im Test");
             };
-            apiAnswer = Json.Write(Rel("v1.16.0"));
-            var i = SelfUpdate.Info(true);
-            Check(i.Bool("available") == true && i.Str("latest") == "v1.16.0" && i.Str("current") == "1.15.0", "newer release is offered");
+            apiAnswer = Json.Write(Rel("v1.17.0"));
+            var i = Fresh();
+            Check(i.Bool("available") == true && i.Str("latest") == "v1.17.0" && i.Str("current") == "1.16.0", "newer release is offered");
             Check(urls.Count == 1 && urls[0] == "https://api.github.com/repos/notnixxus/FernSperre/releases/latest", "only the fixed repository is asked");
             SelfUpdate.Info(false);
-            Check(urls.Count == 1, "answer is cached");
-            apiAnswer = Json.Write(Rel("v1.15.0"));
-            Check(SelfUpdate.Info(true).Bool("available") == false, "same version is not offered");
-            apiAnswer = Json.Write(Rel("v1.14.0"));
-            Check(SelfUpdate.Info(true).Bool("available") == false, "older version is not offered (no downgrade)");
-            Check(SelfUpdate.Start("test", "v1.14.0") == "Das PC-Programm ist schon aktuell.", "starting a downgrade is refused");
-            apiAnswer = "{kaputt";
-            i = SelfUpdate.Info(true);
-            Check(i.Bool("available") == false && i.Str("err") != null, "broken answer gives an error, no offer");
-            apiAnswer = Json.Write(Rel("v1.16.0"));
             SelfUpdate.Info(true);
-            Check(SelfUpdate.Start("test", "v1.17.0") == "Bitte zuerst nach Updates suchen.", "starting a release that was not offered is refused");
-            Check(SelfUpdate.Start("test", "v1.16.0") == "Nur der installierte Dienst kann sich aktualisieren.", "only the installed service updates itself");
+            Check(urls.Count == 1, "answer is cached, even a forced check at most once a minute");
+            apiAnswer = Json.Write(Rel("v1.16.0"));
+            Check(Fresh().Bool("available") == false, "same version is not offered");
+            apiAnswer = Json.Write(Rel("v1.15.0"));
+            Check(Fresh().Bool("available") == false, "older version is not offered (no downgrade)");
+            Check(SelfUpdate.Start("test", "v1.15.0") == "Das PC-Programm ist schon aktuell.", "starting a downgrade is refused");
+            apiAnswer = "{kaputt";
+            i = Fresh();
+            Check(i.Bool("available") == false && i.Str("err") != null, "broken answer gives an error, no offer");
+            apiAnswer = Json.Write(Rel("v1.17.0"));
+            Fresh();
+            Check(SelfUpdate.Start("test", "v1.18.0") == "Bitte zuerst nach Updates suchen.", "starting a release that was not offered is refused");
+            Check(SelfUpdate.Start("test", "v1.17.0") == "Nur der installierte Dienst kann sich aktualisieren.", "only the installed service updates itself");
 
             // download checks (fail before anything is written)
-            var rel = SelfUpdate.Pick(Rel("v1.16.0", size: 3), out err);
+            var rel = SelfUpdate.Pick(Rel("v1.17.0", size: 3), out err);
             byte[] exe = { 1, 2, 3 };
             string good = Crypto.Hex(Crypto.Sha256(exe));
             SelfUpdate.Fetch = (url, max) => url.EndsWith("SHA256SUMS.txt") ? Encoding.UTF8.GetBytes(new string('0', 64) + "  FernSperre.exe\n") : exe;
