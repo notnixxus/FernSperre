@@ -12,13 +12,14 @@ using System.Threading;
 namespace FernSperre
 {
     /// Update of the PC program itself, started from a paired phone.
-    /// Source: only the latest (non-pre) release of github.com/notnixxus/FernSperre, only over HTTPS.
+    /// Source: only the latest (non-pre) release of the public github.com/notnixxus/FernSperre-Releases
+    /// (the source code repository is private and cannot be read without a login), only over HTTPS.
     /// The release must contain FernSperre.exe and SHA256SUMS.txt. The downloaded file must match size and
     /// SHA-256, carry exactly the release's version and be newer than the running program. Then the new exe
     /// installs itself (service stopped, files replaced, service started; on error the old exe comes back).
     static class SelfUpdate
     {
-        public const string Repo = "notnixxus/FernSperre";
+        public const string Repo = "notnixxus/FernSperre-Releases";
         const string LatestUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
         const string DownloadPrefix = "https://github.com/" + Repo + "/releases/download/";
         // where github.com redirects release downloads to
