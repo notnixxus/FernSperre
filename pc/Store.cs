@@ -33,22 +33,19 @@ namespace FernSperre
     static class Perm
     {
         public const string Lock = "lock", Unlock = "unlock", Power = "power", Apps = "apps", Windows = "windows",
-                            Control = "control", Media = "media", System = "system", Tools = "tools", Share = "share";
+                            Control = "control";
         public static string[] All { get { return Access.Names; } }
         public static readonly Dictionary<string, string> Names = new Dictionary<string, string>
         {
             { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Herunterfahren, Neustart, Timer" },
-            { Apps, "Programme öffnen" }, { Windows, "Fenster und Programme beenden" }, { Control, "Fernsteuerung" },
-            { Media, "Medien und Lautstärke" }, { System, "Systemmonitor und Taskmanager" },
-            { Tools, "Präsentation, Updates (mit Freigabe)" }, { Share, "Dateiaustausch (mit Freigabe)" }
+            { Apps, "Programme öffnen" }, { Windows, "Fenster steuern" }, { Control, "Fernsteuerung" }
         };
         public static readonly Dictionary<string, string> Short = new Dictionary<string, string>
         {
             { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Ausschalten" }, { Apps, "Programme" },
-            { Windows, "Fenster" }, { Control, "Fernsteuerung" }, { Media, "Medien" }, { System, "System" },
-            { Tools, "Werkzeuge" }, { Share, "Dateien" }
+            { Windows, "Fenster" }, { Control, "Fernsteuerung" }
         };
-        public static readonly string[] GuestDefault = { Lock, Media, System };
+        public static readonly string[] GuestDefault = { Lock };
 
         public static bool Has(Device d, string p)
         {
@@ -145,6 +142,7 @@ namespace FernSperre
                     if (d.Expires > 0 && d.GuestUntil == 0) d.GuestUntil = d.Expires;
                     if (d.Guest && d.Rights != null) d.Rights = d.Rights.Where(x => x != Perm.Unlock).ToArray();
                     d.Perms = null; d.Expires = 0;
+                    if (d.Rights != null) d.Rights = d.Rights.Where(x => Access.Names.Contains(x)).ToArray(); // media, system, tools, share are gone
                 }
                 if (string.IsNullOrEmpty(S.PcId)) S.PcId = Crypto.Hex(Crypto.Rand(16));
                 Save();

@@ -54,14 +54,6 @@ namespace FernSperre
                     case "minimize":
                     case "close": return WindowOp(r.Str("op"), r.Long("h") ?? 0);
                     case "procs": return Procs.List();
-                    case "proc-end": return Procs.End(r.Str("name") ?? "", r.Bool("force") == true);
-                    case "media": return Audio.Key(r.Str("key"));
-                    case "audio": return Audio.State();
-                    case "audio-set":
-                    {
-                        long? v = r.Long("vol");
-                        return Audio.Set(r.Str("target"), v == null ? (int?)null : (int)v.Value, r.Bool("mute"));
-                    }
                 }
                 return Json.Err("Unbekannt");
             }
@@ -189,7 +181,6 @@ namespace FernSperre
     class AgentApp : ApplicationContext
     {
         readonly NotifyIcon icon;
-        readonly LocalSession session = new LocalSession();
         readonly SynchronizationContext ui;
         volatile bool quit;
 
@@ -239,8 +230,6 @@ namespace FernSperre
                                 ui.Post(_ => icon.ShowBalloonTip(6000, "FernSperre", text, ToolTipIcon.Info), null);
                                 res = Json.Ok();
                             }
-                            else if (req.Str("op") == "tools" || req.Str("op") == "share")
-                                res = session.Dispatch(ui, p, req);
                             else if (req.Str("op") == "remote-start") res = RemoteAgent.Start(req.Str("pipe"), req.Str("device"), ui);
                             else if (req.Str("op") == "ask-remote")
                                 res = ConsentForm.Ask(ui, req.Str("device") ?? "?", req.Bool("guest") == true, (int)(req.Long("seconds") ?? 20));
@@ -250,7 +239,6 @@ namespace FernSperre
                     }
                 }
                 catch { }
-                ui.Post(_ => session.Stop(), null);
                 SetText("FernSperre – Dienst nicht erreichbar");
                 if (!File.Exists(K.InstallExe) || ++failures > 200) { Exit(); return; } // uninstalled
                 Thread.Sleep(3000);

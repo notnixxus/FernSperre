@@ -7,9 +7,9 @@ namespace FernSperre
     // Callers hold Store.L when inspecting or changing the policy.
     static class Access
     {
-        // what phones paired before rights existed may do; tools and share always need consent at the PC on top
-        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "control", "media", "system" };
-        public static readonly string[] Names = Legacy.Concat(new[] { "tools", "share" }).ToArray();
+        // what phones paired before rights existed may do
+        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "control" };
+        public static readonly string[] Names = Legacy;
 
         /// Guest: chosen rights (never unlock), ends after `hours` (0 = 1 day at most, guests always end) and after 10 idle minutes.
         public static void Guest(Device d, long now, IEnumerable<string> rights, int hours)
@@ -46,13 +46,11 @@ namespace FernSperre
             switch (cmd)
             {
                 case "status": case "update-info": return true;
-                case "lock": case "unlock": case "power": case "tools": case "share": return Granted(d, cmd);
-                case "timer": case "timer-cancel": return Granted(d, "power");
+                case "lock": case "unlock": case "power": return Granted(d, cmd);
+                case "timer": case "timer-cancel": case "procs": return Granted(d, "power"); // procs: program list for the timer
                 case "launch": case "apps": return Granted(d, "apps");
-                case "windows": case "focus": case "minimize": case "close": case "proc-end": return Granted(d, "windows");
+                case "windows": case "focus": case "minimize": case "close": return Granted(d, "windows");
                 case "remote-open": case "ask-remote": return Granted(d, "control") && Store.S.ControlOn;
-                case "media": case "audio": case "audio-set": return Granted(d, "media");
-                case "sysinfo": case "procs": return Granted(d, "system");
                 default: return false;
             }
         }
@@ -68,7 +66,7 @@ namespace FernSperre
             long now = K.NowMs();
             if (Store.S.AccessVersion != req.Str("accessVersion") || (req.Long("deadline") ?? 0) <= now) return false;
             string op = req.Str("op");
-            if ((op == "tools" || op == "share" || op == "ask-remote") && locked != false) return false;
+            if (op == "ask-remote" && locked != false) return false;
             var d = Store.S.Devices.FirstOrDefault(x => x.Id == req.Str("deviceId"));
             return d != null && Allowed(d, op, now);
         }

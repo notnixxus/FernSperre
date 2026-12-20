@@ -64,44 +64,23 @@ namespace FernSperre
         {
             Set();
             var s = Run("status");
-            Check(s.Bool("tools") == false && s.Bool("share") == false && Run("apps").Bool("ok") == true,
-                "legacy clients keep apps without new grants");
-            Check(Run("tools", "action", "metrics").Bool("ok") == false && Run("share", "action", "list").Bool("ok") == false,
-                "legacy clients cannot use tools or share");
+            Check(Run("apps").Bool("ok") == true && Run("windows").Bool("ok") == true, "legacy clients keep apps and windows");
+            foreach (var gone in new[] { "tools", "share", "media", "audio", "audio-set", "sysinfo", "proc-end", "shot" })
+                Check(Run(gone, "action", "list").Bool("ok") == false, "removed command " + gone + " is refused");
             Set(new[] { "lock" });
             Check(Run("lock").Bool("ok") == true && Run("apps").Bool("ok") == false && Run("windows").Bool("ok") == false
-                && Run("remote-open").Bool("ok") == false && Run("power", "action", "restart").Bool("ok") == false,
+                && Run("remote-open").Bool("ok") == false && Run("power", "action", "restart").Bool("ok") == false && Run("procs").Bool("ok") == false,
                 "lock-only device cannot control other features");
-            Set(new[] { "tools" });
-            s = Run("status");
-            Check(s.Bool("tools") == true && s.Bool("share") == false && Run("share", "action", "list").Bool("ok") == false,
-                "tools and share have independent grants");
-            Set(new[] { "tools", "share" });
-            foreach (var cmd in new[] { "tools", "share" })
-            {
-                var res = Run(cmd, "op", "launch", "action", "list", "deviceId", "second", "deviceName", "Bob",
-                    "deadline", long.MaxValue, "accessVersion", "forged", "payload", 9);
-                var r = res.ContainsKey("request") ? (Dictionary<string, object>)res["request"] : null;
-                Check(r != null && r.Str("op") == cmd && r.Str("deviceId") == "first" && r.Str("deviceName") == "Alice"
-                    && r.Long("payload") == 9 && r.Str("action") == "list" && r.Long("deadline") <= K.NowMs() + 60000
-                    && !string.IsNullOrEmpty(r.Str("accessVersion")) && r.Str("accessVersion") != "forged",
-                    cmd + " preserves payload and overrides identity, action route, deadline and authorization context");
-                int before = host.Calls;
-                foreach (var locked in new bool?[] { null, true })
-                {
-                    host.Session = locked;
-                    Check(Run(cmd, "action", "list").Bool("ok") == false && host.Calls == before && Run("status").Bool(cmd) == false,
-                        cmd + " denied before dispatch when session is " + (locked == true ? "locked" : "unknown"));
-                }
-                host.Session = false;
-                host.DuringCall = () => Store.S.RemoteEnabled = false;
-                Check(!Run(cmd, "action", "list").ContainsKey("data"), cmd + " drops result after pause");
-                Store.S.RemoteEnabled = true;
-                host.DuringCall = () => host.Session = true;
-                Check(!Run(cmd, "action", "list").ContainsKey("data"), cmd + " drops result after lock");
-                host.Session = false;
-                host.DuringCall = null;
-            }
+            Set(new[] { "windows" });
+            var wr = (Dictionary<string, object>)Run("windows", "deviceId", "second", "accessVersion", "forged", "deadline", long.MaxValue)["request"];
+            Check(wr != null && wr.Str("deviceId") == "first" && wr.Str("accessVersion") != "forged" && wr.Long("deadline") <= K.NowMs() + 15000,
+                "agent commands carry the real device, rights version and a short deadline");
+            host.DuringCall = () => Store.S.RemoteEnabled = false;
+            Check(!Run("windows").ContainsKey("data"), "result dropped after pause");
+            Store.S.RemoteEnabled = true;
+            host.DuringCall = () => Access.Invalidate();
+            Check(!Run("windows").ContainsKey("data"), "result dropped after a rights change");
+            host.DuringCall = null;
             Set(new[] { "lock" }, K.NowMs() - 1);
             s = Run("status");
             Check(s.Bool("remote") == false && !s.ContainsKey("wake") && Run("lock").Bool("ok") == false, "expired guest loses access");
@@ -118,34 +97,35 @@ namespace FernSperre
             Set();
             Access.Guest(phone, K.NowMs(), null, 0);
             Check(phone.GuestUntil > K.NowMs() && Run("lock").Bool("ok") == true
-                && Run("apps").Bool("ok") == false && Run("tools", "action", "list").Bool("ok") == false,
+                && Run("apps").Bool("ok") == false && Run("windows").Bool("ok") == false,
                 "guest pairing starts restricted without a window of full rights");
             Check(Access.Describe(phone).Bool("active") == true, "local status identifies an active device");
             Set();
-            Access.Guest(phone, K.NowMs(), new[] { "unlock", "lock", "media" }, 2);
+            Access.Guest(phone, K.NowMs(), new[] { "unlock", "lock", "windows" }, 2);
             Check(!Access.Granted(phone, "unlock") && Run("unlock", "pw", "x").Bool("ok") == false && Run("panic").Bool("ok") == false
                 && Store.S.RemoteEnabled && phone.GuestUntil <= K.NowMs() + 2 * 3600000L + 1000,
                 "guest never unlocks, cannot trigger the emergency stop and ends on time");
-            Check(Run("audio").Bool("ok") == true && Run("sysinfo").Bool("ok") == false && Run("timer", "mode", "time", "action", "sleep", "minutes", 5).Bool("ok") == false
-                && Run("procs").Bool("ok") == false, "guest rights limit media, system and timer");
+            Check(Run("windows").Bool("ok") == true && Run("timer", "mode", "time", "action", "sleep", "minutes", 5).Bool("ok") == false
+                && Run("procs").Bool("ok") == false && Run("remote-open").Bool("ok") == false, "guest rights limit timer and remote control");
             Check(Run("status").Bool("guest") == true && !Run("status").ContainsKey("devices"), "guest does not see the device list");
             Set(new[] { "lock" });
             Check(Run("status").ContainsKey("devices") && Run("panic").Bool("ok") == true && !Store.S.RemoteEnabled
                 && Run("lock").Bool("ok") == false, "owner phone triggers the emergency stop and access ends");
-            Set(new[] { "system", "media" });
-            var media = (Dictionary<string, object>)Run("audio")["request"];
-            Check(media != null && media.Str("deviceId") == "first" && Access.AuthorizeAgent(media, true)
-                && Access.AuthorizeAgent((Dictionary<string, object>)Run("procs")["request"], true),
-                "agent commands carry the device and its rights");
-            var other = new Dictionary<string, object>(media); other["op"] = "launch";
+            Set(new[] { "power", "windows" });
+            var wins = (Dictionary<string, object>)Run("windows")["request"];
+            Check(wins != null && Access.AuthorizeAgent(wins, true) && Access.AuthorizeAgent((Dictionary<string, object>)Run("procs")["request"], true),
+                "agent accepts the device's own commands");
+            var other = new Dictionary<string, object>(wins); other["op"] = "launch";
             Check(!Access.AuthorizeAgent(other, false), "agent refuses an op the device may not use");
-            Set(new[] { "share" });
-            var request = (Dictionary<string, object>)Run("share", "action", "list")["request"];
+            Set(new[] { "control" });
+            Store.S.ControlOn = true;
+            Store.S.AccessVersion = "v1";
+            var request = Json.Obj("op", "ask-remote", "deviceId", "first", "accessVersion", "v1", "deadline", K.NowMs() + 20000);
             Check(Access.AuthorizeAgent(request, false) && !Access.AuthorizeAgent(request, null)
-                && !Access.AuthorizeAgent(request, true), "agent authorization requires an unlocked desktop");
+                && !Access.AuthorizeAgent(request, true), "question at the PC requires an unlocked desktop");
             Access.Invalidate();
-            Check(!Access.AuthorizeAgent(request, false), "old consent cannot survive a pause and resume");
-            request = (Dictionary<string, object>)Run("share", "action", "list")["request"];
+            Check(!Access.AuthorizeAgent(request, false), "old request cannot survive a pause and resume");
+            request["accessVersion"] = Store.S.AccessVersion;
             request["deadline"] = K.NowMs() - 1;
             Check(!Access.AuthorizeAgent(request, false), "stale agent command denied");
 

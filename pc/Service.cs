@@ -168,7 +168,7 @@ namespace FernSperre
             if (stopping || agent != CurrentAgent()) return false;
             string op = req.Str("op");
             if (op == "notify") return true;
-            // built by the service itself, never from a phone's payload (tools/share force their own op)
+            // built by the service itself, never from a phone's payload
             if (req.Bool("internal") == true && (op == "lock" || op == "remote-start")) return true;
             var locked = Locked();
             lock (Store.L) return Access.AuthorizeAgent(req, locked);
@@ -187,15 +187,8 @@ namespace FernSperre
                     var r = Msg.Read(a.Pipe, timeoutMs);
                     if (r == null) throw new IOException("keine Antwort");
                     var result = Json.Read(r);
-                    if (req.Str("op") != "tools" && req.Str("op") != "share") return result;
-                    // Consent can take time. Revalidate the original service payload, never the agent's reply.
-                    if (result.Bool("checkAccess") != true)
-                        return result.Bool("ok") == false ? result : Json.Err("Freigabe fehlt.");
-                    bool allowed = CanDispatch(a, req);
-                    Msg.Write(a.Pipe, Json.Write(allowed ? Json.Ok() : Json.Err("Freigabe beendet.")));
-                    r = Msg.Read(a.Pipe, timeoutMs);
-                    if (r == null) throw new IOException("keine Antwort");
-                    return allowed && CanDispatch(a, req) ? Json.Read(r) : Json.Err("Freigabe beendet.");
+                    // the answer may have taken time (a question at the PC): only valid if still allowed now
+                    return CanDispatch(a, req) ? result : Json.Err("Freigabe beendet.");
                 }
                 catch (Exception ex)
                 {

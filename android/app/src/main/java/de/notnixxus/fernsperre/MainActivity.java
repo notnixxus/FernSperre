@@ -135,9 +135,6 @@ public class MainActivity extends Activity {
                 pairLink = u.toString();
                 dispatchLaunch();
             }
-        } else if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
-            Intent safe = PhoneActions.incoming(this, intent);
-            if (safe != null) ShareBridge.receive(safe);
         }
     }
 
@@ -226,7 +223,6 @@ public class MainActivity extends Activity {
     private void selectionChanged() {
         authed = false;
         prefs = profiles.active();
-        ShareBridge.clear();
         runOnUiThread(() -> {
             lockTarget = null;
             if (lockDialog != null) lockDialog.dismiss();
@@ -302,10 +298,6 @@ public class MainActivity extends Activity {
         if (l != null) l.countDown();
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (!ShareBridge.result(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data);
-    }
 
     List<String> hosts() {
         List<String> l = new ArrayList<>();
@@ -385,13 +377,12 @@ public class MainActivity extends Activity {
 
     private String handle(String method, String arg) throws Exception {
         JSONObject r = new JSONObject();
-        if (method.startsWith("share.") || method.startsWith("profile.") || method.equals("hosts")
+        if (method.startsWith("profile.") || method.equals("hosts")
                 || method.equals("unpair") || method.equals("wear") || method.equals("notice")
                 || (method.equals("pair") && paired())) {
             if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
             if (!authed) return r.put("ok", false).put("needAuth", true).toString();
         }
-        if (method.startsWith("share.")) return ShareBridge.handle(this, method, arg);
         switch (method) {
             case "notice":
             case "wear": {

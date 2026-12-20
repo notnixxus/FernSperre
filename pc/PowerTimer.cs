@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 
 namespace FernSperre
@@ -111,7 +112,7 @@ namespace FernSperre
                             hit = now >= due;
                             break;
                         case "net":
-                            long rate = SysMon.NetRate();
+                            long rate = NetRate(now);
                             if (rate < 0 || rate >= QuietBytesPerSec) quietSince = 0;
                             else if (quietSince == 0) quietSince = now;
                             hit = quietSince != 0 && now - quietSince >= minutes * 60000L;
@@ -162,6 +163,33 @@ namespace FernSperre
         void Notify(string text)
         {
             System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { host.Notify(text); } catch { } });
+        }
+
+        // ---------------- network rate for "download done": real adapters only, tunnels would count every byte twice
+        static readonly Regex Virtual = new Regex("virtual|hyper-v|vethernet|vmware|virtualbox|tap-|tailscale|wintun|wireguard|loopback|bluetooth|isatap|teredo",
+                                                  RegexOptions.IgnoreCase);
+        long pBytes = -1, pAt;
+
+        /// Bytes per second in and out together since the last call; -1 = not known yet.
+        long NetRate(long now)
+        {
+            long total = 0;
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    var t = ni.NetworkInterfaceType;
+                    if (t == NetworkInterfaceType.Loopback || t == NetworkInterfaceType.Tunnel) continue;
+                    if (Virtual.IsMatch(ni.Description + " " + ni.Name)) continue;
+                    var st = ni.GetIPStatistics();
+                    total += st.BytesReceived + st.BytesSent;
+                }
+            }
+            catch { pBytes = -1; return -1; }
+            long rate = pBytes < 0 || now <= pAt ? -1 : (long)(Math.Max(0, total - pBytes) * 1000.0 / (now - pAt));
+            pBytes = total; pAt = now;
+            return rate;
         }
     }
 }

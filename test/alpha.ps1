@@ -9,7 +9,7 @@ if (!$env:JAVA_HOME) { throw 'Set JAVA_HOME to a JDK 17+ directory' }
 $jn="$Source\android\app\src\main\java\de\notnixxus\fernsperre"
 $refs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.ServiceProcess','System.Web.Extensions','System.Security','Microsoft.CSharp' | ForEach-Object { "/r:C:\Windows\Microsoft.NET\Framework64\v4.0.30319\$_.dll" }
 $args1=@('/nologo','/noconfig','/nostdlib+','/platform:x64','/optimize+','/langversion:latest','/utf8output','/codepage:65001')
-foreach($suite in 'CoreTests','AccessTests','ShareTests','DesktopToolsTests'){
+foreach($suite in 'CoreTests','AccessTests'){
     & $cs @args1 @refs "/out:$suite.exe" "/main:FernSperre.$suite" (Get-ChildItem "$Source\pc\*.cs").FullName "$Source\test\$suite.cs"
     if($LASTEXITCODE){throw "Compilation failed $suite"}
     & ".\$suite.exe"

@@ -7,9 +7,8 @@ using System.Threading;
 
 namespace FernSperre
 {
-    /// Task manager for the phone. Runs in the agent with the user's own rights: it sees and ends only the
-    /// programs of the logged-on user in this session. Programs running as administrator or as a service
-    /// cannot be ended from here, on purpose; neither can parts of Windows and FernSperre itself.
+    /// Program list for the timer ("when this program has ended"). Runs in the agent with the user's own rights:
+    /// it only lists the programs of the logged-on user in this session and never ends anything.
     static class Procs
     {
         static readonly HashSet<string> Protected = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -78,47 +77,6 @@ namespace FernSperre
         static string SafeName(Process p)
         {
             try { return p.ProcessName; } catch { return null; }
-        }
-
-        /// Without force: ask politely (like clicking the X). With force: end at once, unsaved work is lost.
-        public static Dictionary<string, object> End(string name, bool force)
-        {
-            if (Protected.Contains(name)) return Json.Err("„" + name + "“ gehört zu Windows oder zu FernSperre und wird hier nicht beendet.");
-            var all = Mine();
-            var ps = all.Where(p => string.Equals(SafeName(p), name, StringComparison.OrdinalIgnoreCase)).ToList();
-            try
-            {
-                if (ps.Count == 0) return Json.Err("„" + name + "“ läuft nicht mehr.");
-                if (AgentOps.TestMode) return Json.Ok("msg", "Test: würde „" + name + "“ " + (force ? "erzwungen " : "") + "beenden");
-                int denied = 0;
-                if (!force)
-                {
-                    bool anyWindow = false;
-                    foreach (var p in ps) try { anyWindow |= p.CloseMainWindow(); } catch { }
-                    if (!anyWindow)
-                        return Json.Ok("left", ps.Count, "msg", "„" + name + "“ hat kein Fenster zum Schließen. „Erzwingen“ beendet es sofort – Ungespeichertes geht dabei verloren.");
-                }
-                else
-                {
-                    foreach (var p in ps)
-                        try { p.Kill(); }
-                        catch (Win32Exception) { denied++; }
-                        catch (InvalidOperationException) { } // already gone
-                }
-                if (denied == ps.Count) return Json.Err("Windows erlaubt das nicht – „" + name + "“ läuft vermutlich mit Adminrechten.");
-                var until = DateTime.UtcNow.AddSeconds(force ? 3 : 5);
-                int left;
-                do
-                {
-                    Thread.Sleep(250);
-                    left = ps.Count(p => { try { return !p.HasExited; } catch { return false; } });
-                } while (left > 0 && DateTime.UtcNow < until);
-                if (left == 0) return Json.Ok("left", 0, "msg", "„" + name + "“ wurde beendet.");
-                return Json.Ok("left", left, "msg", force
-                    ? "„" + name + "“: " + left + " Teil(e) laufen noch (Adminrechte?)."
-                    : "„" + name + "“ reagiert nicht oder fragt am PC noch etwas (Speichern?). „Erzwingen“ beendet es sofort – Ungespeichertes geht verloren.");
-            }
-            finally { foreach (var p in all) p.Dispose(); }
         }
     }
 }

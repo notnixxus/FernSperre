@@ -389,7 +389,7 @@ namespace FernSperre
                 y += 36 + 14;
             }
             var note = Ui.Para(f, guest ? "Gäste entsperren nie und brauchen zum Fernsteuern deine Zustimmung hier am PC. Nach Ablauf wird das Handy automatisch entfernt."
-                                        : "Nach Ablauf bleibt das Handy gekoppelt, darf aber nichts mehr, bis du den Zugang hier verlängerst. Werkzeuge und Dateifreigabe brauchen zusätzlich deine Zustimmung am entsperrten PC.",
+                                        : "Nach Ablauf bleibt das Handy gekoppelt, darf aber nichts mehr, bis du den Zugang hier verlängerst.",
                                32, y, 456, Ui.FS, Ui.Dim);
             y += note.Height + 20;
             object[] result = null;

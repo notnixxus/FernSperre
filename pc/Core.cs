@@ -79,7 +79,6 @@ namespace FernSperre
             listener.Listen(32);
             running = true;
             new Thread(AcceptLoop) { IsBackground = true, Name = "http" }.Start();
-            SysMon.Start();
             tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.W("Hintergrundprüfung: " + ex.Message); } }, null, 5000, 5000);
             Log.W("Lausche auf Port " + port);
         }
@@ -88,7 +87,6 @@ namespace FernSperre
         {
             running = false;
             if (tick != null) tick.Dispose();
-            SysMon.Stop();
             try { listener.Close(); } catch { }
             RemoteSession r;
             lock (remoteLock) r = activeRemote;
@@ -548,7 +546,7 @@ namespace FernSperre
             {
                 long now = K.NowMs();
                 if (!Access.Available(dev, now))
-                    return cmd == "status" ? Json.Ok("remote", false, "tools", false, "share", false, "control", false, "unlock", false,
+                    return cmd == "status" ? Json.Ok("remote", false, "control", false, "unlock", false,
                                                      "perms", new List<string>(), "guest", dev.Guest, "device", dev.Name)
                         : Json.Err("Fernzugriff pausiert oder abgelaufen. Bitte am PC freigeben.");
                 guest = dev.Guest;
@@ -600,32 +598,6 @@ namespace FernSperre
                         delay = Convert.ToInt32(value);
                     }
                     return PowerCmd(dev, req.Str("action") ?? "", ip, delay, version);
-                }
-
-                case "tools":
-                case "share":
-                {
-                    if (!host.AgentAvailable || host.Locked() != false) return Json.Err("Bitte zuerst den PC entsperren.");
-                    if (string.IsNullOrWhiteSpace(req.Str("action"))) return Json.Err("Aktion fehlt.");
-                    var payload = new Dictionary<string, object>(req);
-                    foreach (var key in req.Keys)
-                        switch (key.ToLowerInvariant())
-                        {
-                            case "op": case "deviceid": case "devicename": case "device": case "identity":
-                            case "accessversion": case "deadline": case "checkaccess": case "internal":
-                                payload.Remove(key);
-                                break;
-                        }
-                    payload["op"] = cmd;
-                    payload["deviceId"] = dev.Id;
-                    payload["deviceName"] = dev.Name;
-                    payload["accessVersion"] = version;
-                    long deadline;
-                    lock (Store.L) deadline = Math.Min(Access.Deadline(dev), K.NowMs() + 60000);
-                    payload["deadline"] = deadline;
-                    res = host.AgentCall(payload, 60000);
-                    if (host.Locked() != false || K.NowMs() >= deadline) return Json.Err("Freigabe beendet.");
-                    return res;
                 }
 
                 case "timer":
@@ -696,47 +668,8 @@ namespace FernSperre
                     return res;
                 }
 
-                case "sysinfo":
-                    return SysMon.Info();
-
                 case "procs":
                     return Agent(dev, version, Json.Obj("op", "procs"));
-
-                case "proc-end":
-                {
-                    string name = req.Str("name");
-                    if (name == null || !Regex.IsMatch(name, @"^[\w .()\-+]{1,80}$")) return Json.Err("Ungültiges Programm.");
-                    bool force = req.Bool("force") == true;
-                    res = Agent(dev, version, Json.Obj("op", "proc-end", "name", name, "force", force));
-                    Log.W(dev.Name + " (" + ip + "): Programm " + (force ? "zwangsweise " : "") + "beenden: " + name +
-                          (res.Bool("ok") == true ? "" : " – " + res.Str("err")));
-                    return res;
-                }
-
-                case "media":
-                {
-                    string key = req.Str("key");
-                    if (key != "play" && key != "next" && key != "prev" && key != "stop") return Json.Err("Ungültige Taste.");
-                    // Windows takes key presses from programs only on the normal desktop, not on the lock screen
-                    if (host.Locked() == true) return Json.Err("Der PC ist gesperrt – Medientasten gehen erst nach dem Entsperren. Die Lautstärke geht trotzdem.");
-                    return Agent(dev, version, Json.Obj("op", "media", "key", key));
-                }
-
-                case "audio":
-                    return Agent(dev, version, Json.Obj("op", "audio"));
-
-                case "audio-set":
-                {
-                    var a = Json.Obj("op", "audio-set");
-                    string target = req.Str("target"); // "master" | "mic" | session id
-                    if (target == null || !Regex.IsMatch(target, "^(master|mic|[0-9a-f]{12})$")) return Json.Err("Ungültiges Ziel.");
-                    a["target"] = target;
-                    long? vol = req.Long("vol");
-                    if (vol != null) a["vol"] = (int)Math.Max(0, Math.Min(100, vol.Value));
-                    bool? mute = req.Bool("mute");
-                    if (mute != null) a["mute"] = mute.Value;
-                    return Agent(dev, version, a);
-                }
             }
             return Json.Err("Unbekannter Befehl.");
         }
@@ -761,11 +694,9 @@ namespace FernSperre
                 rights["unlock"] &= s.UnlockEnabled && s.Cred != null && s.PinHash != null;
                 // a guest does not know the unlock password: a person at the PC decides instead
                 rights["control"] &= s.ControlOn && (s.PinHash != null || dev.Guest);
-                rights["tools"] &= locked == false && agent;
-                rights["share"] &= locked == false && agent;
                 var r = Json.Ok("pc", Environment.MachineName, "locked", locked, "agent", agent,
                     "unlock", rights["unlock"], "remote", true, "device", dev.Name, "power", pk, "powerIn", left, "wake", wake,
-                    "control", rights["control"], "ask", s.ControlAsk || dev.Guest, "tools", rights["tools"], "share", rights["share"],
+                    "control", rights["control"], "ask", s.ControlAsk || dev.Guest,
                     "permissions", rights, "perms", Perm.Of(dev), "guest", dev.Guest,
                     "guestUntil", dev.GuestUntil, "idleMinutes", dev.IdleMinutes, "expires", dev.GuestUntil,
                     "timer", timerState);
