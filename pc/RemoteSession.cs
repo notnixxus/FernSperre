@@ -16,7 +16,7 @@ namespace FernSperre
     {
         public readonly Device Dev;
         readonly IHost host;
-        readonly IPAddress ip;
+        public readonly IPAddress Ip;
         readonly Socket sock;
         readonly RemoteChannel ch;
         readonly byte[] hello;
@@ -26,13 +26,15 @@ namespace FernSperre
         int ended;
         string endReason;
         long lastPhone = K.NowMs();
+        long lastInput = K.NowMs();
         public readonly long Started = K.NowMs();
 
         const int QuietMs = 30000; // the app pings every 5 s
+        const int IdleMs = 10 * 60000; // no tap, key or text for this long: the session ends by itself
 
         public RemoteSession(IHost host, Device dev, IPAddress ip, Socket sock, RemoteChannel ch, byte[] hello, Action<IPAddress, string> fail)
         {
-            this.host = host; Dev = dev; this.ip = ip; this.sock = sock; this.ch = ch; this.hello = hello; this.fail = fail;
+            this.host = host; Dev = dev; Ip = ip; this.sock = sock; this.ch = ch; this.hello = hello; this.fail = fail;
         }
 
         public bool Ended { get { return ended != 0; } }
@@ -48,7 +50,7 @@ namespace FernSperre
                 try { ch.Dispose(); } catch { }
                 return;
             }
-            Log.W(Dev.Name + " (" + ip + "): Fernsteuerung begonnen");
+            Log.W(Dev.Name + " (" + Ip + "): Fernsteuerung begonnen");
             Notify("„" + Dev.Name + "“ steuert jetzt diesen PC.");
             var watch = new Timer(_ => Watch(), null, 1000, 1000);
             var outT = new Thread(AgentToPhone) { IsBackground = true, Name = "remote-out" };
@@ -77,7 +79,7 @@ namespace FernSperre
                 try { m = ch.Read(); }
                 catch (CryptographicException)
                 {
-                    fail(ip, "Fernsteuerung: gefälschte oder beschädigte Nachricht");
+                    fail(Ip, "Fernsteuerung: gefälschte oder beschädigte Nachricht");
                     End("Ungültige Nachricht – Sitzung aus Sicherheitsgründen beendet.");
                     return;
                 }
@@ -86,7 +88,7 @@ namespace FernSperre
                 lastPhone = K.NowMs();
                 if (!RM.FromPhone(m[0], m.Length))
                 {
-                    fail(ip, "Fernsteuerung: unerlaubte Nachricht");
+                    fail(Ip, "Fernsteuerung: unerlaubte Nachricht");
                     End("Unerlaubte Nachricht – Sitzung aus Sicherheitsgründen beendet.");
                     return;
                 }
@@ -97,6 +99,7 @@ namespace FernSperre
                     continue;
                 }
                 if (m[0] == RM.Bye) { End("Am Handy beendet."); return; }
+                if (m[0] == RM.Mouse || m[0] == RM.Key || m[0] == RM.Text) lastInput = K.NowMs();
                 try { RM.PipeWrite(agent, agentWrite, m); }
                 catch { End("Das Hintergrundprogramm am PC antwortet nicht mehr."); return; }
             }
@@ -128,18 +131,30 @@ namespace FernSperre
             if (!s.RemoteEnabled) End("Der Fernzugriff wurde am PC pausiert.");
             else if (!s.ControlOn) End("Die Fernsteuerung wurde am PC ausgeschaltet.");
             else if (!DeviceStillThere()) End("Dieses Handy wurde am PC entfernt.");
+            else if (!MayControl()) End("Dieses Handy darf den PC nicht mehr fernsteuern.");
             else
             {
                 bool? locked = host.Locked();
                 if (locked == true) End("Der PC wurde gesperrt.");
                 else if (locked == null) End("Am PC ist niemand mehr angemeldet.");
                 else if (K.NowMs() - lastPhone > QuietMs) End("Keine Verbindung mehr zum Handy.");
+                else if (K.NowMs() - lastInput > IdleMs) End("10 Minuten keine Eingabe – Sitzung beendet.");
             }
         }
 
         bool DeviceStillThere()
         {
-            lock (Store.L) return Store.S.Devices.Any(d => d.Id == Dev.Id);
+            long now = K.NowMs();
+            lock (Store.L) return Store.S.Devices.Any(d => d.Id == Dev.Id && !d.Expired(now));
+        }
+
+        bool MayControl()
+        {
+            lock (Store.L)
+            {
+                var d = Store.S.Devices.FirstOrDefault(x => x.Id == Dev.Id);
+                return d != null && Perm.Has(d, Perm.Control);
+            }
         }
 
         public void End(string reason)

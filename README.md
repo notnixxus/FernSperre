@@ -41,10 +41,16 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 | **Programme öffnen** | Alles, was im Startmenü steht. Favoriten lassen sich mit einem Stern oben anheften. |
 | **Fenster steuern** | Offene Fenster nach vorne holen, minimieren oder schließen. |
 | **Fernsteuern** | Den Bildschirm des PCs auf dem Handy sehen und mit Fingern und Tastatur bedienen, ähnlich wie AnyDesk. Am PC zeigt ein Hinweis, welches Handy gerade steuert. |
+| **Systemmonitor** | Prozessor, Arbeitsspeicher, Grafikkarte und Netzwerk mit Verlauf der letzten 2 Minuten, Laufwerke mit freiem Platz und Zustand (gesund, Warnung, Temperatur, Abnutzung). Bei NVIDIA-Karten auch Temperatur, Lüfter, Strom und Grafikspeicher. |
+| **Taskmanager** | Laufende Programme nach Prozessorlast, mit Beenden und Erzwingen. |
+| **Medien und Lautstärke** | Wiedergabe/Pause, vor und zurück, Gesamtlautstärke, Ton aus, Mikrofon aus und Lautstärke pro Programm. Bei Spotify steht der laufende Titel dabei. |
+| **Timer** | Herunterfahren oder Energie sparen nach einer Zeit, sobald ein Download fertig ist (Netzwerk ruhig) oder sobald ein bestimmtes Programm beendet ist. |
+| **Rechte und Gäste** | Pro Handy festlegen, was es darf. Gastzugänge mit Ablaufzeit, z. B. für Familie. |
+| **Notfall-Stopp** | Ein Tipp in der App, im Taskleisten-Symbol oder in der Verwaltung: Fernzugriff aus, Fernsteuerung beendet, Timer weg. |
 | **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
 | **App aktualisieren** | Die PC-Software bringt die passende App-Version mit. Die App lädt sie mit einem Tipp vom eigenen PC. |
 
-Dazu kommt am PC eine Verwaltung: Handys koppeln und entfernen, Passwörter festlegen, Fernzugriff pausieren und ein Protokoll aller Zugriffe ansehen.
+Dazu kommt am PC eine Verwaltung: Handys und Gäste koppeln und entfernen, Rechte festlegen, Passwörter festlegen, Fernzugriff pausieren, eine laufende Fernsteuerung beenden und ein Protokoll aller Zugriffe ansehen.
 
 ---
 
@@ -58,6 +64,8 @@ Dazu kommt am PC eine Verwaltung: Handys koppeln und entfernen, Passwörter fest
   <img src="docs/bilder/handy-pin.png" width="200" alt="Entsperr-Passwort eingeben">
   <img src="docs/bilder/handy-fernsteuern.png" width="200" alt="Fernsteuern starten">
   <img src="docs/bilder/handy-frage.png" width="200" alt="Rückfrage vor dem Neustart">
+  <img src="docs/bilder/handy-system.png" width="200" alt="Systemmonitor">
+  <img src="docs/bilder/handy-medien.png" width="200" alt="Lautstärke pro Programm">
 </p>
 <p>
   <img src="docs/bilder/handy-aus.png" width="200" alt="PC ist aus: PC starten">
@@ -199,7 +207,27 @@ Nach dem Starten muss sich jemand einmal am PC anmelden, genau wie nach einem Ne
 - **Gekoppelte Handys**: koppeln, sehen, wann ein Handy zuletzt da war, und verlorene Handys **entfernen**. Ein entferntes Handy hat sofort keinen Zugriff mehr.
 - **Entsperren per Handy**: Windows-Passwort und Entsperr-Passwort verwalten und das Entsperren erlauben oder verbieten.
 - **Fernsteuerung (Bildschirm sehen und bedienen)**: erlauben oder verbieten. Ab Werk ist sie aus. Ausgeschaltet zeigt die App den Knopf **Fernsteuern** nicht, und eine laufende Sitzung endet sofort.
-- **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung.
+- **Rechte…** (oder Doppelklick auf ein Handy): pro Handy einzeln, was es darf – Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster und Programme beenden, Fernsteuerung, Medien, Systemmonitor. Dazu, wie lange der Zugang gilt (1 Stunde, 1 Tag, 1 Woche, unbegrenzt). Danach wird das Handy automatisch entfernt. Die Spalte **Zuletzt verbunden** zeigt „jetzt“ mit Adresse, wenn ein Handy gerade da ist.
+- **Gast koppeln…**: wie Handy koppeln, nur vorher Rechte und Dauer wählen. Ab Werk darf ein Gast sperren, Medien steuern und den Systemmonitor sehen. Gäste entsperren **nie** und brauchen zum Fernsteuern immer die Zustimmung von jemandem am PC.
+- **Jede Sitzung hier am PC bestätigen**: vor jeder Fernsteuerung erscheint am PC die Frage „Erlauben / Ablehnen“. Ohne Antwort in 20 Sekunden heißt es nein, Enter und Esc ebenfalls.
+- **Gerade steuert …** mit **Beenden**: eine laufende Fernsteuerung sofort beenden.
+- **Notfall-Stopp** (unten): alles auf einmal aus. Wieder einschalten mit dem Schalter **Fernzugriff**.
+- **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung, jede Rechteänderung.
+
+Das **Taskleisten-Symbol** hat zusätzlich **Notfall: Fernzugriff sofort stoppen**. Das geht ohne Adminrechte und ohne Rückfrage – wer am PC sitzt, kann jederzeit alles abschalten. Einschalten geht nur über die Verwaltung.
+
+### Systemmonitor, Taskmanager, Medien, Timer
+
+- **System** (eigener Reiter in der App): aktualisiert sich alle 2 Sekunden, solange der Reiter offen ist. Prozessor-Temperatur und Lüfter fehlen absichtlich: Windows liefert sie nicht ohne Zusatztreiber, und die üblichen Treiber dafür (WinRing0 und Co.) stehen auf Microsofts Sperrliste für unsichere Treiber. Die Grafikkarten-Temperatur kommt bei NVIDIA aus `nvidia-smi`, das mit dem Treiber kommt.
+- **Taskmanager**: zeigt die Programme deines Windows-Kontos. „Beenden“ bittet das Programm, sich zu schließen (wie das X). Reagiert es nicht, bietet die App „Erzwingen“ an – dann geht Ungespeichertes verloren. Teile von Windows, FernSperre selbst und Programme mit Adminrechten lassen sich hier nicht beenden.
+- **Medien**: Medientasten wirken auf das Programm, das Windows sie schickt (Spotify, Browser, VLC …). Bei gesperrtem PC gehen sie nicht, die Lautstärke schon. **Mikrofon aus** schaltet alle Mikrofone stumm.
+- **Timer** (Knopf neben Neustart und Aus): Herunterfahren kündigt Windows 30 Sekunden vorher an, Energie sparen ebenso – abbrechen geht in der App. Der Timer lebt nur im Dienst: ein Neustart des PCs oder Dienstes vergisst ihn.
+
+### Verbindung und Sitzungen
+
+- Oben in der App steht die **Antwortzeit** zum PC (z. B. „Verbunden · 23 ms“). Beim Fernsteuern steht oben Antwortzeit, Bilder pro Sekunde und Datenmenge.
+- Eine Fernsteuerung **endet von selbst nach 10 Minuten ohne Eingabe**, und sofort, wenn dem Handy das Recht entzogen wird.
+- Unter **Einstellungen** in der App: die Rechte dieses Handys, alle gekoppelten Geräte (wer gerade verbunden ist, wer steuert) und der **Notfall-Stopp**. Wird am PC ein Handy gekoppelt, das du nicht kennst, zeigt die App das beim nächsten Öffnen deutlich an.
 
 ---
 
@@ -411,6 +439,10 @@ FernSperre-Quellcode/
 │  ├─ Remote.cs               Fernsteuerung: verschlüsselter Kanal und Nachrichtenarten
 │  ├─ RemoteSession.cs        Fernsteuerung im Dienst: Regeln, Weiterleitung, Ende
 │  ├─ RemoteAgent.cs          Fernsteuerung beim Benutzer: Bildschirmbilder, Maus, Tasten, Hinweis
+│  ├─ PowerTimer.cs           Timer: Herunterfahren / Energie sparen nach Zeit, Netzwerkruhe, Programmende
+│  ├─ SysMon.cs               Systemmonitor im Dienst (CPU, RAM, GPU, Netz, Laufwerke)
+│  ├─ Procs.cs                Taskmanager beim Benutzer
+│  ├─ Audio.cs                Lautstärke, Programm-Lautstärke, Mikrofon, Medientasten
 │  ├─ Admin.cs                Verwaltung
 │  ├─ Setup.cs                Installieren, Aktualisieren, Entfernen
 │  ├─ Store.cs                verschlüsselter Speicher (DPAPI)
@@ -435,6 +467,10 @@ FernSperre-Quellcode/
 - **PC starten** braucht ein LAN-Kabel am PC und klappt nur aus demselben WLAN. Von unterwegs startet man den PC über die App des Routers.
 - **Fenster von Programmen mit Adminrechten** lassen sich nicht schließen, nach vorne holen oder fernsteuern. Windows schützt sie vor normalen Programmen.
 - **Fernsteuern** geht nur bei entsperrtem PC. Benutzerkontensteuerung, Strg+Alt+Entf und der Sperrbildschirm lassen sich nicht fernbedienen. Ton wird nicht übertragen, Dateien auch nicht.
+- **Keine Prozessor-Temperatur und keine Lüfter** im Systemmonitor (siehe oben). **Kein virtueller Gamecontroller**: das bräuchte einen fremden Kerneltreiber (ViGEmBus), der nicht mehr gepflegt wird.
+- **Medientasten** gehen nur bei entsperrtem PC. Den laufenden Titel kennt die App nur von Spotify.
+- **Energie sparen** per Timer kann auf Geräten mit „Modern Standby“ (viele neuere Laptops) unzuverlässig sein; dort lieber Herunterfahren.
+- **Benachrichtigungen bei geschlossener App** gibt es nicht: dafür bräuchte es einen Server im Internet, und den gibt es bei FernSperre absichtlich nicht.
 - **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
 - **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
 - **Der Rechner muss erreichbar sein:** im selben Netz oder über Tailscale. Einen Weg über das offene Internet gibt es absichtlich nicht.

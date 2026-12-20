@@ -22,6 +22,8 @@ namespace FernSperre
         string Unlock(Cred c);
         /// action: shutdown | restart | cancel. null = success, otherwise an error message
         string Power(string action, int delaySec, string comment);
+        /// Energy saving mode (sleep) right now. null = started, otherwise an error message.
+        string Sleep();
         /// Stream to the remote-control part of the agent in the console session; null and err on failure.
         Stream RemoteAgent(string deviceName, out string err);
     }
@@ -40,7 +42,12 @@ namespace FernSperre
         int globalFails; long globalWindow; long globalBlockedUntil;
 
         class Pending { public byte[] PhonePub, PcPub, Z; public string Name; }
-        class Pairing { public string Code; public long Expires; public bool Done; public string DeviceName; public readonly Dictionary<string, Pending> P = new Dictionary<string, Pending>(); }
+        class Pairing
+        {
+            public string Code; public long Expires; public bool Done; public string DeviceName;
+            public bool Guest; public List<string> Perms; public int Hours; // what the new phone may do, and for how long
+            public readonly Dictionary<string, Pending> P = new Dictionary<string, Pending>();
+        }
         Pairing pairing;
         readonly object pl = new object();
         readonly object unlockLock = new object();
@@ -57,7 +64,10 @@ namespace FernSperre
         // Requests signed before this start are refused: the replay cache does not survive a restart.
         readonly long startMs = K.NowMs();
 
-        public Core(IHost h) { host = h; }
+        readonly PowerTimer timer;
+        Timer tick;
+
+        public Core(IHost h) { host = h; timer = new PowerTimer(h, SchedulePower); }
 
         // ------------------------------------------------------------------ server
         public void Start(IPAddress bind, int port)
@@ -69,12 +79,16 @@ namespace FernSperre
             listener.Listen(32);
             running = true;
             new Thread(AcceptLoop) { IsBackground = true, Name = "http" }.Start();
+            SysMon.Start();
+            tick = new Timer(_ => { try { Tick(); } catch (Exception ex) { Log.W("Hintergrundprüfung: " + ex.Message); } }, null, 5000, 5000);
             Log.W("Lausche auf Port " + port);
         }
 
         public void Stop()
         {
             running = false;
+            if (tick != null) tick.Dispose();
+            SysMon.Stop();
             try { listener.Close(); } catch { }
             RemoteSession r;
             lock (remoteLock) r = activeRemote;
@@ -327,12 +341,16 @@ namespace FernSperre
         }
 
         // ------------------------------------------------------------------ pairing
-        public string StartPairing()
+        /// perms null = everything. hours 0 = no end. Guests never unlock and need consent at the PC to control it.
+        public string StartPairing(bool guest = false, List<string> perms = null, int hours = 0)
         {
             var rnd = Crypto.Rand(16);
             var code = new string(rnd.Select(b => Alphabet[b & 31]).ToArray()); // 80 bit
-            lock (pl) pairing = new Pairing { Code = code, Expires = K.NowMs() + 180000 };
-            Log.W("Kopplung gestartet (3 Minuten offen)");
+            if (guest && perms == null) perms = Perm.GuestDefault.ToList();
+            if (perms != null) perms.Remove(Perm.Unlock);
+            hours = Math.Max(0, Math.Min(hours, 24 * 90));
+            lock (pl) pairing = new Pairing { Code = code, Expires = K.NowMs() + 180000, Guest = guest, Perms = perms, Hours = hours };
+            Log.W((guest ? "Gast-Kopplung" : "Kopplung") + " gestartet (3 Minuten offen)");
             return code;
         }
 
@@ -403,6 +421,7 @@ namespace FernSperre
                     code = 403;
                     return;
                 }
+                long nowMs = K.NowMs();
                 dev = new Device
                 {
                     Id = Crypto.Hex(Crypto.Rand(16)),
@@ -410,7 +429,11 @@ namespace FernSperre
                     Enc = Crypto.B64(Crypto.Hkdf(master, null, Crypto.U8("FernSperre/v1/enc"), 32)),
                     Mac = Crypto.B64(Crypto.Hkdf(master, null, Crypto.U8("FernSperre/v1/mac"), 32)),
                     Created = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                    LastSeen = "-"
+                    CreatedMs = nowMs,
+                    LastSeen = "-",
+                    Guest = pairing.Guest,
+                    Perms = pairing.Perms == null ? null : new List<string>(pairing.Perms),
+                    Expires = pairing.Hours > 0 ? nowMs + pairing.Hours * 3600000L : 0
                 };
                 lock (Store.L) { Store.S.Devices.Add(dev); Store.Save(); }
                 pairing.Done = true;
@@ -419,8 +442,9 @@ namespace FernSperre
                 pairing.P.Clear();
             }
             Success(ip);
-            Log.W("Gerät gekoppelt: " + dev.Name + " (" + ip + ")");
-            host.Notify("Neues Gerät gekoppelt: " + dev.Name);
+            Log.W((dev.Guest ? "Gast gekoppelt: " : "Gerät gekoppelt: ") + dev.Name + " (" + ip + ")" +
+                  (dev.Expires != 0 ? ", gültig bis " + K.Local(dev.Expires).ToString("dd.MM. HH:mm") : "") + ", Rechte: " + Perm.Describe(dev));
+            host.Notify((dev.Guest ? "Gast gekoppelt: " : "Neues Gerät gekoppelt: ") + dev.Name);
             var conf = Crypto.Hmac(master, Crypto.U8("pc-confirm\n" + dev.Id));
             Array.Clear(master, 0, master.Length);
             code = 200;
@@ -457,6 +481,12 @@ namespace FernSperre
             var ivb = Crypto.UnB64(iv);
             var cb = Crypto.UnB64(c);
             if (nb == null || nb.Length != 16 || ivb == null || ivb.Length != 16 || cb == null) { Fail(ip, "ungültige Felder"); return; }
+            if (dev.Expired(now))
+            {
+                RemoveExpired();
+                resp = Json.Write(Json.Obj("err", "abgelaufen"));
+                return;
+            }
             lock (nonces)
             {
                 foreach (var k in nonces.Where(x => x.Value < now).Select(x => x.Key).ToList()) nonces.Remove(k);
@@ -475,6 +505,7 @@ namespace FernSperre
             catch (Exception ex) { result = Json.Err(ex.Message); }
 
             dev.LastSeen = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            lock (seen) seen[dev.Id] = new Seen { Ip = ip.ToString(), At = K.NowMs() };
             if (now - lastSave > 60000) { lastSave = now; lock (Store.L) Store.Save(); }
 
             var riv = Crypto.Rand(16);
@@ -496,24 +527,53 @@ namespace FernSperre
             ThreadPool.QueueUserWorkItem(_ => { try { host.Notify(text); } catch { } });
         }
 
+        /// Which permission a command needs. null = every paired phone (status, app update, emergency stop).
+        static string PermFor(string cmd)
+        {
+            switch (cmd)
+            {
+                case "lock": return Perm.Lock;
+                case "unlock": return Perm.Unlock;
+                case "power": case "timer": case "timer-cancel": return Perm.Power;
+                case "apps": case "launch": return Perm.Apps;
+                case "windows": case "focus": case "minimize": case "close": case "proc-end": return Perm.Windows;
+                case "remote-open": return Perm.Control;
+                case "media": case "audio": case "audio-set": return Perm.Media;
+                case "sysinfo": case "procs": return Perm.System;
+            }
+            return null;
+        }
+
         Dictionary<string, object> Exec(Device dev, Dictionary<string, object> req, IPAddress ip)
         {
             string cmd = req.Str("cmd") ?? "";
+            if (cmd == "panic")
+            {
+                if (dev.Guest) return Json.Err("Ein Gastzugang kann den Notfall-Stopp nicht auslösen.");
+                Panic(dev.Name + " (" + ip + ")", true);
+                return Json.Ok("msg", "Notfall-Stopp: Fernzugriff ist aus, der PC wird gesperrt. Wieder einschalten geht nur am PC in der Verwaltung.");
+            }
             if (cmd != "status" && !Store.S.RemoteEnabled) return Json.Err("Fernzugriff ist am PC pausiert.");
+            string need = PermFor(cmd);
+            if (need != null && !Perm.Has(dev, need))
+            {
+                Log.W(dev.Name + " (" + ip + "): ohne Recht abgewiesen (" + cmd + ")");
+                return Json.Err("Dieses Handy darf das nicht. Die Rechte legst du am PC in der Verwaltung fest.");
+            }
             Dictionary<string, object> res;
             switch (cmd)
             {
                 case "status":
-                {
-                    string pk; int left;
-                    PowerState(out pk, out left);
-                    return Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
-                        "unlock", Store.S.UnlockEnabled && Store.S.Cred != null && Store.S.PinHash != null, "remote", Store.S.RemoteEnabled,
-                        "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets(), "control", Store.S.ControlOn && Store.S.PinHash != null);
-                }
+                    return Status(dev);
 
                 case "power":
                     return PowerCmd(dev, req.Str("action") ?? "", ip);
+
+                case "timer":
+                    return timer.Set(dev.Name, req.Str("mode"), req.Str("action"), (int)(req.Long("minutes") ?? 0), req.Str("proc"));
+
+                case "timer-cancel":
+                    return timer.Cancel(dev.Name);
 
                 case "lock":
                     Log.W(dev.Name + " (" + ip + "): PC sperren");
@@ -573,8 +633,82 @@ namespace FernSperre
                     if (cmd == "close") Log.W(dev.Name + ": Fenster schließen " + (res.Str("title") ?? ""));
                     return res;
                 }
+
+                case "sysinfo":
+                    return SysMon.Info();
+
+                case "procs":
+                    return Agent(Json.Obj("op", "procs"));
+
+                case "proc-end":
+                {
+                    string name = req.Str("name");
+                    if (name == null || !Regex.IsMatch(name, @"^[\w .()\-+]{1,80}$")) return Json.Err("Ungültiges Programm.");
+                    bool force = req.Bool("force") == true;
+                    res = Agent(Json.Obj("op", "proc-end", "name", name, "force", force));
+                    Log.W(dev.Name + " (" + ip + "): Programm " + (force ? "zwangsweise " : "") + "beenden: " + name +
+                          (res.Bool("ok") == true ? "" : " – " + res.Str("err")));
+                    return res;
+                }
+
+                case "media":
+                {
+                    string key = req.Str("key");
+                    if (key != "play" && key != "next" && key != "prev" && key != "stop") return Json.Err("Ungültige Taste.");
+                    // Windows takes key presses from programs only on the normal desktop, not on the lock screen
+                    if (host.Locked() == true) return Json.Err("Der PC ist gesperrt – Medientasten gehen erst nach dem Entsperren. Die Lautstärke geht trotzdem.");
+                    return Agent(Json.Obj("op", "media", "key", key));
+                }
+
+                case "audio":
+                    return Agent(Json.Obj("op", "audio"));
+
+                case "audio-set":
+                {
+                    var a = Json.Obj("op", "audio-set");
+                    string target = req.Str("target"); // "master" | "mic" | session id
+                    if (target == null || !Regex.IsMatch(target, "^(master|mic|[0-9a-f]{12})$")) return Json.Err("Ungültiges Ziel.");
+                    a["target"] = target;
+                    long? vol = req.Long("vol");
+                    if (vol != null) a["vol"] = (int)Math.Max(0, Math.Min(100, vol.Value));
+                    bool? mute = req.Bool("mute");
+                    if (mute != null) a["mute"] = mute.Value;
+                    return Agent(a);
+                }
             }
             return Json.Err("Unbekannter Befehl.");
+        }
+
+        Dictionary<string, object> Status(Device dev)
+        {
+            string pk; int left;
+            PowerState(out pk, out left);
+            var s = Store.S;
+            var r = Json.Ok("pc", Environment.MachineName, "locked", host.Locked(), "agent", host.AgentAvailable,
+                "unlock", s.UnlockEnabled && s.Cred != null && s.PinHash != null && Perm.Has(dev, Perm.Unlock), "remote", s.RemoteEnabled,
+                "device", dev.Name, "power", pk, "powerIn", left, "wake", WakeTargets(),
+                "control", s.ControlOn && Perm.Has(dev, Perm.Control) && (s.PinHash != null || dev.Guest),
+                "ask", s.ControlAsk || dev.Guest, "perms", Perm.Of(dev), "guest", dev.Guest, "expires", dev.Expires,
+                "timer", timer.State());
+            if (!dev.Guest)
+            {
+                // so the owner's phones notice a phone they do not know about
+                var list = new List<object>();
+                long now = K.NowMs();
+                RemoteSession rs;
+                lock (remoteLock) rs = activeRemote;
+                lock (Store.L)
+                    foreach (var d in s.Devices)
+                    {
+                        Seen x;
+                        bool on;
+                        lock (seen) on = seen.TryGetValue(d.Id, out x) && now - x.At < 120000;
+                        list.Add(Json.Obj("name", d.Name, "created", d.Created, "self", d.Id == dev.Id, "guest", d.Guest,
+                                          "online", on, "controls", rs != null && !rs.Ended && rs.Dev.Id == d.Id));
+                    }
+                r["devices"] = list;
+            }
+            return r;
         }
 
         // ------------------------------------------------------------------ remote control (see RemoteSession)
@@ -585,17 +719,23 @@ namespace FernSperre
         readonly object remoteLock = new object();
         readonly Dictionary<string, RemoteTicket> remoteTickets = new Dictionary<string, RemoteTicket>();
         RemoteSession activeRemote;
+        int asking;
+        const int AskSeconds = 20; // the phone waits 30 s for any answer
 
         Dictionary<string, object> RemoteOpen(Device dev, Dictionary<string, object> req, IPAddress ip)
         {
             Log.W(dev.Name + " (" + ip + "): Fernsteuerung angefordert");
             var s = Store.S;
             if (!s.ControlOn) return Json.Err("Die Fernsteuerung ist am PC ausgeschaltet (Verwaltung).");
-            if (s.PinHash == null) return Json.Err("Am PC ist noch kein Entsperr-Passwort festgelegt (Verwaltung). Die Fernsteuerung braucht es.");
+            // A guest does not know the owner's unlock password: for guests, a person at the PC decides instead.
+            if (s.PinHash == null && !dev.Guest) return Json.Err("Am PC ist noch kein Entsperr-Passwort festgelegt (Verwaltung). Die Fernsteuerung braucht es.");
             var epub = Crypto.UnB64(req.Str("epub"));
             if (epub == null || epub.Length != 65 || epub[0] != 4) return Json.Err("Ungültiger Sitzungsschlüssel.");
-            string pinErr = CheckPin(dev, req.Str("pw"), ip);
-            if (pinErr != null) return Json.Err(pinErr);
+            if (!dev.Guest)
+            {
+                string pinErr = CheckPin(dev, req.Str("pw"), ip);
+                if (pinErr != null) return Json.Err(pinErr);
+            }
             bool? locked = host.Locked();
             if (locked == true) return Json.Err("Der PC ist gesperrt. Erst entsperren, dann fernsteuern.");
             if (locked == null) return Json.Err("Am PC ist niemand angemeldet.");
@@ -603,6 +743,26 @@ namespace FernSperre
             lock (remoteLock)
                 if (activeRemote != null && !activeRemote.Ended && activeRemote.Dev.Id != dev.Id)
                     return Json.Err("Gerade steuert schon „" + activeRemote.Dev.Name + "“ diesen PC.");
+            if (dev.Guest || s.ControlAsk)
+            {
+                // one question at a time; whoever sits at the PC has AskSeconds to say yes, otherwise it is a no
+                if (Interlocked.Exchange(ref asking, 1) != 0) return Json.Err("Am PC wartet schon eine Anfrage auf Antwort.");
+                try
+                {
+                    var a = host.AgentCall(Json.Obj("op", "ask-remote", "device", dev.Name, "guest", dev.Guest, "seconds", AskSeconds),
+                                           (AskSeconds + 4) * 1000);
+                    if (a.Bool("allow") != true)
+                    {
+                        Log.W(dev.Name + " (" + ip + "): Fernsteuerung am PC " + (a.Bool("ok") == true ? (a.Bool("timeout") == true ? "nicht beantwortet" : "abgelehnt") : "nicht gefragt (" + a.Str("err") + ")"));
+                        return Json.Err(a.Bool("ok") != true ? "Am PC konnte niemand gefragt werden: " + a.Str("err")
+                                      : a.Bool("timeout") == true ? "Am PC hat niemand geantwortet. Die Fernsteuerung muss dort erlaubt werden."
+                                      : "Am PC wurde die Fernsteuerung abgelehnt.");
+                    }
+                    Log.W(dev.Name + " (" + ip + "): Fernsteuerung am PC erlaubt");
+                }
+                finally { Interlocked.Exchange(ref asking, 0); }
+                if (!Store.S.RemoteEnabled || !Store.S.ControlOn) return Json.Err("Die Fernsteuerung wurde am PC inzwischen ausgeschaltet.");
+            }
 
             byte[] z, pcPub;
             using (var e = new Crypto.Ecdh())
@@ -643,7 +803,9 @@ namespace FernSperre
                         x.Dev.Id == m.Groups[1].Value && x.Ip.Equals(ip)) t = x;
                 }
             if (t == null) { Fail(ip, "ungültige Fernsteuerungs-Anfrage"); Respond(ns, 404, "{}"); return; }
-            if (!Store.S.RemoteEnabled || !Store.S.ControlOn) { Respond(ns, 403, "{}"); return; } // switched off since remote-open
+            bool still;
+            lock (Store.L) still = Store.S.Devices.Contains(t.Dev) && !t.Dev.Expired(K.NowMs()) && Perm.Has(t.Dev, Perm.Control);
+            if (!Store.S.RemoteEnabled || !Store.S.ControlOn || !still) { Respond(ns, 403, "{}"); return; } // changed since remote-open
 
             var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\n\r\n");
             ns.Write(h, 0, h.Length);
@@ -680,6 +842,82 @@ namespace FernSperre
             finally { lock (remoteLock) if (activeRemote == session) activeRemote = null; }
         }
 
+        // ------------------------------------------------------------------ emergency stop, sessions, housekeeping
+        /// Everything off at once: remote access paused (only the Verwaltung at the PC switches it on again),
+        /// an active remote control ends, pairing and open tickets are gone, a sleep timer is cancelled.
+        public void Panic(string who, bool lockPc)
+        {
+            lock (Store.L) { Store.S.RemoteEnabled = false; Store.Save(); }
+            CancelPairing();
+            RemoteSession r;
+            lock (remoteLock)
+            {
+                foreach (var t in remoteTickets.Values) Array.Clear(t.Keys, 0, t.Keys.Length);
+                remoteTickets.Clear();
+                r = activeRemote;
+            }
+            if (r != null) r.End("Notfall-Stopp.");
+            timer.Cancel(null);
+            Log.W("NOTFALL-STOPP durch " + who + ": Fernzugriff pausiert" + (lockPc ? ", PC wird gesperrt" : ""));
+            if (lockPc && host.AgentAvailable) ThreadPool.QueueUserWorkItem(_ => { try { host.AgentCall(Json.Obj("op", "lock"), 5000); } catch { } });
+            NotifyAsync("Notfall-Stopp (" + who + "): Fernzugriff ist aus. Wieder einschalten geht nur in der Verwaltung.");
+        }
+
+        /// From the Verwaltung: end the running remote control.
+        public bool EndRemote(string reason)
+        {
+            RemoteSession r;
+            lock (remoteLock) r = activeRemote;
+            if (r == null || r.Ended) return false;
+            r.End(reason);
+            return true;
+        }
+
+        class Seen { public string Ip; public long At; }
+        readonly Dictionary<string, Seen> seen = new Dictionary<string, Seen>();
+
+        /// For the Verwaltung: who was here when and from where, and who is controlling right now.
+        public Dictionary<string, object> Sessions()
+        {
+            var on = new Dictionary<string, object>();
+            long now = K.NowMs();
+            lock (seen)
+                foreach (var kv in seen)
+                    on[kv.Key] = Json.Obj("ip", kv.Value.Ip, "ago", (now - kv.Value.At) / 1000);
+            RemoteSession r;
+            lock (remoteLock) r = activeRemote;
+            object ctl = r == null || r.Ended ? null
+                : Json.Obj("id", r.Dev.Id, "name", r.Dev.Name, "ip", r.Ip.ToString(), "since", K.Local(r.Started).ToString("HH:mm"));
+            return Json.Obj("seen", on, "control", ctl, "timer", timer.State());
+        }
+
+        /// Guest phones whose time is over are removed for good.
+        public void RemoveExpired()
+        {
+            long now = K.NowMs();
+            List<Device> gone;
+            lock (Store.L)
+            {
+                gone = Store.S.Devices.Where(d => d.Expired(now)).ToList();
+                if (gone.Count == 0) return;
+                foreach (var d in gone) Store.S.Devices.Remove(d);
+                Store.Save();
+            }
+            foreach (var d in gone)
+            {
+                lock (seen) seen.Remove(d.Id);
+                Log.W("Gastzugang abgelaufen, Gerät entfernt: " + d.Name);
+                NotifyAsync("Gastzugang abgelaufen: " + d.Name + " wurde entfernt.");
+            }
+        }
+
+        /// Every 5 s.
+        public void Tick()
+        {
+            RemoveExpired();
+            timer.Tick();
+        }
+
         void PowerState(out string kind, out int secondsLeft)
         {
             lock (powerLock)
@@ -694,37 +932,52 @@ namespace FernSperre
         Dictionary<string, object> PowerCmd(Device dev, string action, IPAddress ip)
         {
             if (action != "shutdown" && action != "restart" && action != "cancel") return Json.Err("Ungültige Aktion.");
-            string pk; int left;
-            PowerState(out pk, out left);
-            lock (powerLock)
+            if (action == "cancel")
             {
-                if (action == "cancel")
+                lock (powerLock)
                 {
                     string err = host.Power("cancel", 0, null);
                     powerKind = null;
                     if (err != null) return Json.Err(err);
-                    Log.W(dev.Name + " (" + ip + "): Herunterfahren/Neustart abgebrochen");
-                    NotifyAsync("Herunterfahren/Neustart wurde per Handy abgebrochen (" + dev.Name + ").");
-                    return Json.Ok("msg", "Abgebrochen – der PC bleibt an.", "power", null, "powerIn", 0);
                 }
+                Log.W(dev.Name + " (" + ip + "): Herunterfahren/Neustart abgebrochen");
+                NotifyAsync("Herunterfahren/Neustart wurde per Handy abgebrochen (" + dev.Name + ").");
+                return Json.Ok("msg", "Abgebrochen – der PC bleibt an.", "power", null, "powerIn", 0);
+            }
+            string e = SchedulePower(action, dev.Name + " (" + ip + ")");
+            if (e != null) return Json.Err(e);
+            bool restart = action == "restart";
+            return Json.Ok("msg", "PC " + (restart ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (restart ? "neu." : "herunter."),
+                           "power", action, "powerIn", PowerDelaySec);
+        }
+
+        /// Shutdown or restart with Windows' own warning; null = scheduled, otherwise the reason it is not.
+        string SchedulePower(string action, string who)
+        {
+            string pk; int left;
+            PowerState(out pk, out left);
+            lock (powerLock)
+            {
                 if (pk != null)
-                    return Json.Err("Es ist schon " + (pk == "restart" ? "ein Neustart" : "das Herunterfahren") + " geplant – erst abbrechen.");
+                    return "Es ist schon " + (pk == "restart" ? "ein Neustart" : "das Herunterfahren") + " geplant – erst abbrechen.";
                 bool restart = action == "restart";
-                // the phone's name ends up in Windows' own warning: keep it to plain characters
-                string who = Regex.Replace(dev.Name ?? "", @"[^\p{L}\p{N} ._-]", "").Trim();
-                if (who.Length > 40) who = who.Substring(0, 40);
-                string comment = "FernSperre: " + (who.Length > 0 ? who : "Handy") + " hat " +
+                // the name ends up in Windows' own warning: keep it to plain characters
+                string w = who ?? "";
+                int cut = w.IndexOf(" (");
+                if (cut > 0) w = w.Substring(0, cut); // no address in Windows' warning
+                w = Regex.Replace(w, @"[^\p{L}\p{N} ._-]", "").Trim();
+                if (w.Length > 50) w = w.Substring(0, 50);
+                string comment = "FernSperre: " + (w.Length > 0 ? w : "Handy") + " hat " +
                                  (restart ? "einen Neustart" : "das Herunterfahren") + " angefordert.";
                 string e = host.Power(action, PowerDelaySec, comment);
-                if (e != null) return Json.Err(e);
+                if (e != null) return e;
                 powerKind = action;
                 powerAt = K.NowMs() + PowerDelaySec * 1000L;
-                Log.W(dev.Name + " (" + ip + "): PC " + (restart ? "neu starten" : "herunterfahren") + " in " + PowerDelaySec + " s");
-                NotifyAsync("PC " + (restart ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (restart ? "neu" : "herunter") +
-                            " (angefordert von " + dev.Name + "). Abbrechen geht in der App.");
-                return Json.Ok("msg", "PC " + (restart ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (restart ? "neu." : "herunter."),
-                               "power", action, "powerIn", PowerDelaySec);
             }
+            Log.W(who + ": PC " + (action == "restart" ? "neu starten" : "herunterfahren") + " in " + PowerDelaySec + " s");
+            NotifyAsync("PC " + (action == "restart" ? "startet" : "fährt") + " in " + PowerDelaySec + " Sekunden " + (action == "restart" ? "neu" : "herunter") +
+                        " (" + who + "). Abbrechen geht in der App.");
+            return null;
         }
 
         /// Own unlock password: 3 wrong = 5 min pause, 6 wrong = unlock switched off until re-enabled at the PC.

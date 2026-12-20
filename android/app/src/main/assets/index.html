@@ -63,7 +63,7 @@
   .state { font-size:40px; font-weight:300; letter-spacing:-.8px; margin-top:14px; line-height:1.1; }
   .state-sub { color:var(--asche); font-size:14px; margin-top:6px; text-align:center; max-width:30ch; min-height:20px; }
   #btnMain { width:100%; min-height:56px; font-size:17px; border-radius:16px; }
-  .pwr { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .pwr { display:flex; gap:10px; margin-top:12px; } .pwr button { flex:1; padding:12px 6px; }
   .pwr button { display:flex; align-items:center; justify-content:center; gap:8px; color:var(--asche); font-size:14px; }
   #offBox { margin-top:12px; }
   #offBox .small { margin-top:14px; text-align:center; }
@@ -124,6 +124,52 @@
   .setup button.primary { margin-top:24px; min-height:52px; }
   .setup .small { margin-top:14px; }
 
+  /* ---------- Medien */
+  .card { border:1px solid var(--fuge); border-radius:16px; padding:14px 14px 16px; margin-top:18px; }
+  .card h2 { margin:0 0 4px; }
+  .mkeys { display:flex; gap:10px; margin:12px 0 4px; } .mkeys button { flex:1; padding:10px 0; }
+  .mkeys svg, .vol svg { display:block; margin:0 auto; }
+  .vol { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .vol .nm { flex:1; min-width:0; }
+  .vol .nm div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vol .num { width:3ch; text-align:right; color:var(--asche); font-variant-numeric:tabular-nums; font-size:13px; }
+  .vol button { min-height:40px; padding:8px 10px; }
+  .vol button.off { color:var(--signal); border-color:#4a1416; }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:32px; background:transparent; border:none; padding:0; }
+  input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--fuge); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:var(--kreide); margin-top:-9px; }
+  .mixrow { padding:8px 0; border-bottom:1px solid var(--fuge); }
+  .sheet .scroll { max-height:58vh; overflow-y:auto; margin-top:10px; }
+
+  /* ---------- Segmente (Timer) */
+  .seg { display:flex; gap:6px; margin-top:6px; } .seg button { flex:1; padding:10px 4px; font-size:13px; min-height:40px; }
+  .seg button.on { background:var(--kreide); color:#000; border-color:var(--kreide); font-weight:600; }
+  select { width:100%; background:var(--schiefer); color:var(--kreide); border:1px solid var(--fuge); border-radius:12px; padding:12px; font:inherit; }
+
+  /* ---------- System */
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { border:1px solid var(--fuge); border-radius:14px; padding:12px 12px 8px; min-width:0; }
+  .tile .k { color:var(--asche); font-size:12px; }
+  .tile .v { font-size:24px; font-weight:300; font-variant-numeric:tabular-nums; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile .v small { font-size:13px; color:var(--asche); }
+  .tile svg { display:block; width:100%; height:44px; margin-top:6px; }
+  .tile svg path.l { fill:none; stroke:var(--kreide); stroke-width:1.5; vector-effect:non-scaling-stroke; }
+  .tile svg path.a { fill:rgba(236,236,236,.08); stroke:none; }
+  .tile svg path.l2 { fill:none; stroke:var(--asche); stroke-width:1.5; stroke-dasharray:3 3; vector-effect:non-scaling-stroke; }
+  .tile.hot .v { color:var(--signal); } .tile.hot svg path.l { stroke:var(--signal); }
+  .kv { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--fuge); }
+  .kv span:first-child { color:var(--asche); flex-shrink:0; } .kv span:last-child { text-align:right; min-width:0; overflow-wrap:anywhere; }
+  .bar { height:6px; border-radius:3px; background:var(--fuge); overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; background:var(--kreide); }
+  .bar.hot i { background:var(--signal); }
+  .disk { padding:12px 0; border-bottom:1px solid var(--fuge); }
+  .disk .t { display:flex; justify-content:space-between; gap:10px; }
+  .proc { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--fuge); }
+  .proc .nm { flex:1; min-width:0; } .proc .nm div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .proc .cpu { width:7ch; text-align:right; font-variant-numeric:tabular-nums; font-size:13px; }
+  .proc button { padding:8px 12px; min-height:38px; font-size:13px; }
+  .tabbar button { font-size:10.5px; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before { transition:none !important; animation:none !important; } }
 </style>
 </head>
@@ -175,6 +221,14 @@
       <p id="updText">Neue App-Version verfügbar.</p>
       <button class="primary wide" id="btnUpd">Jetzt aktualisieren</button>
     </div>
+    <div id="devBanner" class="strip alarm hidden">
+      <p id="devText"></p>
+      <button class="wide" id="btnDevOk">Verstanden</button>
+    </div>
+    <div id="tmBanner" class="strip hidden">
+      <p id="tmText"></p>
+      <button class="wide" id="btnTmCancel">Timer abbrechen</button>
+    </div>
     <div id="pwrBanner" class="strip alarm hidden">
       <div class="count"><b id="pwrNum">30</b><span id="pwrText"></span></div>
       <button class="primary wide" id="btnPwrCancel">Abbrechen</button>
@@ -190,7 +244,26 @@
     <button class="wide hidden" id="btnRemote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8l4 2-4 2z" fill="currentColor"/></svg>Fernsteuern</button>
     <div class="pwr" id="pwrRow">
       <button id="btnRestart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Neustart</button>
-      <button id="btnShutdown"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Herunterfahren</button>
+      <button id="btnShutdown"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Aus</button>
+      <button id="btnTimer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Timer</button>
+    </div>
+    <div id="media" class="card hidden">
+      <h2>Medien</h2>
+      <p class="small" id="mPlaying">…</p>
+      <div class="mkeys">
+        <button data-k="prev" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button data-k="play" aria-label="Wiedergabe oder Pause"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5v14l9-7zM15 5h2v14h-2zM19 5h2v14h-2z"/></svg></button>
+        <button data-k="next" aria-label="Weiter"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="vol">
+        <button id="mMute" aria-label="Ton aus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+        <input type="range" id="mVol" min="0" max="100" aria-label="Lautstärke">
+        <span class="num" id="mVolNum"></span>
+      </div>
+      <div class="row2" style="display:flex;gap:10px;margin-top:12px">
+        <button id="mMic" style="flex:1">Mikrofon</button>
+        <button id="mMixer" style="flex:1">Pro Programm…</button>
+      </div>
     </div>
     <div id="offBox" class="hidden">
       <button class="wide" id="btnRetry">Erneut verbinden</button>
@@ -207,6 +280,23 @@
     <div id="winList"></div>
   </div>
 
+  <div id="pSys" class="page hidden">
+    <div class="tiles">
+      <div class="tile" id="tCpu"><div class="k">Prozessor</div><div class="v">–</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="a"/><path class="l"/></svg></div>
+      <div class="tile" id="tRam"><div class="k">Arbeitsspeicher</div><div class="v">–</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="a"/><path class="l"/></svg></div>
+      <div class="tile" id="tGpu"><div class="k">Grafikkarte</div><div class="v">–</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="a"/><path class="l"/></svg></div>
+      <div class="tile" id="tNet"><div class="k">Netzwerk</div><div class="v">–</div><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="a"/><path class="l"/><path class="l2"/></svg></div>
+    </div>
+    <p class="small" style="margin-top:8px">Verlauf der letzten 2 Minuten, alle 2 Sekunden neu.</p>
+    <h2>Details</h2>
+    <div id="sysInfo"></div>
+    <h2>Laufwerke</h2>
+    <div id="sysDisks"></div>
+    <h2 style="display:flex;align-items:center;justify-content:space-between">Taskmanager <button id="btnProcs" style="min-height:36px;padding:6px 14px;font-size:13px;font-weight:400">Laden</button></h2>
+    <p class="small">Programme deines Windows-Kontos, sortiert nach Prozessorlast. Teile von Windows und Programme mit Adminrechten lassen sich hier nicht beenden.</p>
+    <div id="procList"></div>
+  </div>
+
   <div id="pSet" class="page hidden">
     <h2 style="margin-top:4px">Verbindung</h2>
     <label for="sLan">PC-Adresse im Heimnetz</label>
@@ -219,6 +309,17 @@
     <p class="dim" id="wakeInfo" style="margin-top:4px"></p>
     <h2>Sicherheit</h2>
     <p class="dim" id="secInfo"></p>
+    <h2>Rechte dieses Handys</h2>
+    <p class="dim" id="rightsInfo">–</p>
+    <div id="devBox" class="hidden">
+      <h2>Gekoppelte Geräte</h2>
+      <div id="devList"></div>
+    </div>
+    <div id="panicBox" class="hidden">
+      <h2>Notfall</h2>
+      <p class="dim">Schaltet den Fernzugriff sofort ab, beendet eine laufende Fernsteuerung, bricht Timer ab und sperrt den PC. Wieder einschalten geht nur am PC in der Verwaltung.</p>
+      <button class="danger fill wide" id="btnPanic" style="margin-top:14px">Notfall-Stopp</button>
+    </div>
     <h2>Dieses Handy</h2>
     <p class="dim" id="verInfo"></p>
     <button class="danger wide" id="btnUnpair" style="margin-top:14px">Entkoppeln</button>
@@ -229,6 +330,7 @@
     <button data-tab="pPc" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PC</button>
     <button data-tab="pApps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Programme</button>
     <button data-tab="pWins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="14" height="11" rx="2"/><path d="M17 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h2"/></svg>Fenster</button>
+    <button data-tab="pSys"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>System</button>
     <button data-tab="pSet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
   </nav>
 </section>
@@ -251,6 +353,36 @@
   </div>
 </div>
 
+<div id="mixDlg" class="sheet-wrap hidden">
+  <div class="sheet">
+    <h1>Lautstärke pro Programm</h1>
+    <p>Programme, die gerade Ton ausgeben können. Wie der Lautstärkemixer in Windows.</p>
+    <div class="scroll" id="mixList"></div>
+    <button class="wide" id="mixClose" style="margin-top:16px">Fertig</button>
+  </div>
+</div>
+
+<div id="tmDlg" class="sheet-wrap hidden">
+  <div class="sheet">
+    <h1>Timer</h1>
+    <label>Was soll passieren?</label>
+    <div class="seg" id="tmAction"><button data-v="shutdown" class="on">Herunterfahren</button><button data-v="sleep">Energie sparen</button></div>
+    <label>Wann?</label>
+    <div class="seg" id="tmMode"><button data-v="time" class="on">Nach Zeit</button><button data-v="net">Download fertig</button><button data-v="proc">Programm zu</button></div>
+    <div id="tmMinBox">
+      <label for="tmMin" id="tmMinLabel">In Minuten</label>
+      <div class="seg" id="tmQuick"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button><button data-v="120">120</button></div>
+      <input id="tmMin" type="number" inputmode="numeric" min="1" max="1440" value="30" style="margin-top:8px">
+    </div>
+    <div id="tmProcBox" class="hidden">
+      <label for="tmProc">Wenn dieses Programm beendet ist</label>
+      <select id="tmProc"></select>
+    </div>
+    <p class="small" id="tmHint"></p>
+    <div class="row2"><button id="tmCancel">Abbrechen</button><button id="tmOk" class="primary">Timer stellen</button></div>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 
 <script>
@@ -270,11 +402,17 @@ const FS = {
     authed = ok;
     const w = this.authWaiters; this.authWaiters = [];
     w.forEach(f => f(ok));
-    if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
+    if (ok) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); if (curTab === 'pSys') startSys(); }
     else show('vLock');
   },
-  onLock() { authed = false; closePin(); askDone(false); stopWake(); if (state && state.paired) show('vLock'); clearLists(); },
-  onBack() { if (!$('askDlg').classList.contains('hidden')) askDone(false); },
+  onLock() { authed = false; closePin(); askDone(false); closeSheet('mixDlg'); closeSheet('tmDlg'); stopWake(); stopSys(); if (state && state.paired) show('vLock'); clearLists(); },
+  onBack() {
+    if (!$('askDlg').classList.contains('hidden')) askDone(false);
+    else if (!$('pinDlg').classList.contains('hidden')) closePin();
+    else if (!$('tmDlg').classList.contains('hidden')) closeSheet('tmDlg');
+    else if (!$('mixDlg').classList.contains('hidden')) closeSheet('mixDlg');
+    syncBack();
+  },
   onUpd(p) { $('btnUpd').textContent = 'Lade Update … ' + p + ' %'; },
   onUpdResult(err) {
     if (err) { toast(err, true); updReset(); }
@@ -282,6 +420,7 @@ const FS = {
   }
 };
 
+let rtt = 0;
 let state = null, lastStatus = null, authed = false, appsLoaded = false, apps = [], busy = false, timer = null;
 const fav = new Set(JSON.parse(localStorage.getItem('fav') || '[]'));
 
@@ -326,10 +465,14 @@ function setMain(label, mode, spin) {
   b.dataset.mode = mode || '';
   b.disabled = !mode;
 }
+const can = p => !lastStatus || !Array.isArray(lastStatus.perms) || lastStatus.perms.includes(p);
 function setStatus(s) {
   lastStatus = s;
   $('btnRemote').classList.add('hidden');
-  $('pwrRow').classList.toggle('hidden', !s);
+  $('pwrRow').classList.toggle('hidden', !s || !can('power'));
+  $('media').classList.toggle('hidden', !s || !can('media') || s.remote === false);
+  if (!s) $('tmBanner').classList.add('hidden');
+  if (s) applyRights(s);
   $('offBox').classList.toggle('hidden', !!s);
   if (!s) {
     if (pwrKind && Date.now() > pwrEnd) setPower(null); // PC is going down / gone: nothing left to cancel
@@ -369,13 +512,15 @@ function setStatus(s) {
     setMain('Pausiert', null);
     return;
   }
-  $('metaText').textContent = s.agent ? 'Verbunden' : 'Verbunden – Hintergrundprogramm startet';
+  $('metaText').textContent = (s.agent ? 'Verbunden' : 'Verbunden – Hintergrundprogramm startet') + (rtt ? ' · ' + rtt + ' ms' : '') +
+    (s.guest ? ' · Gast' : '');
   if (s.locked === true) {
-    setLook('zu', 'Gesperrt', s.unlock ? 'Der Sperrbildschirm ist aktiv.' : 'Entsperren per Handy ist am PC nicht freigegeben (Verwaltung).');
+    setLook('zu', 'Gesperrt', s.unlock ? 'Der Sperrbildschirm ist aktiv.'
+      : !can('unlock') ? 'Dieses Handy darf den PC nicht entsperren.' : 'Entsperren per Handy ist am PC nicht freigegeben (Verwaltung).');
     setMain('Entsperren', s.unlock ? 'unlock' : null);
   } else if (s.locked === false) {
     setLook('open', 'Entsperrt', '');
-    setMain('Sperren', 'lock');
+    if (can('lock')) setMain('Sperren', 'lock'); else setMain('Entsperrt', null);
     $('btnRemote').classList.toggle('hidden', !s.control);
   } else {
     setLook('', 'Abgemeldet', 'Niemand ist am PC angemeldet. Melde dich einmal am PC an.');
@@ -391,7 +536,13 @@ function refresh(quiet) {
 }
 async function doRefresh(quiet) {
   if (!authed || document.hidden) return;
-  try { setStatus(await req({ cmd: 'status' }, quiet)); }
+  try {
+    const t0 = performance.now();
+    const st = await req({ cmd: 'status' }, quiet);
+    rtt = Math.round(performance.now() - t0);
+    setStatus(st);
+    if (curTab === 'pPc' && !audioLoaded) { audioLoaded = true; loadAudio(true); }
+  }
   catch (e) {
     if (e.needAuth) { $('metaText').textContent = 'Zum Aktualisieren ↻ antippen'; return; }
     setStatus(null); if (!quiet) toast(e.message, true);
@@ -602,20 +753,362 @@ async function remoteStart(pw) {
   finally { b.innerHTML = old; b.disabled = false; busy = false; }
 }
 
-function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); apps = []; appsLoaded = false; }
+function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); $('procList').replaceChildren(); procsShown = false; apps = []; appsLoaded = false; }
+
+// ---------- rights: what this phone may do decides which buttons and tabs exist
+const RIGHT_NAMES = { lock: 'Sperren', unlock: 'Entsperren', power: 'Ausschalten und Timer', apps: 'Programme öffnen',
+  windows: 'Fenster und Programme beenden', control: 'Fernsteuern', media: 'Medien und Lautstärke', system: 'Systemmonitor und Taskmanager' };
+function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
+function applyRights(s) {
+  const tabFor = { pApps: 'apps', pWins: 'windows', pSys: 'system' };
+  document.querySelectorAll('.tabbar button').forEach(b => {
+    const need = tabFor[b.dataset.tab];
+    const hide = need && Array.isArray(s.perms) && !s.perms.includes(need);
+    b.classList.toggle('hidden', !!hide);
+    if (hide && curTab === b.dataset.tab) document.querySelector('.tabbar button[data-tab=pPc]').click();
+  });
+  if (Array.isArray(s.perms)) {
+    const all = Object.keys(RIGHT_NAMES);
+    const have = all.filter(p => s.perms.includes(p));
+    $('rightsInfo').textContent = (s.guest ? 'Gastzugang. ' : '') +
+      (have.length === all.length ? 'Alles.' : have.length ? have.map(p => RIGHT_NAMES[p]).join(', ') + '.' : 'Nur den Zustand anzeigen.') +
+      (s.expires ? ' Gültig bis ' + fmtDate(s.expires) + ' Uhr.' : '') + ' Ändern geht am PC in der Verwaltung.';
+  }
+  $('btnTimer').classList.toggle('hidden', !can('power'));
+  $('panicBox').classList.toggle('hidden', !!s.guest);
+  renderTimer(s.timer);
+  renderDevices(s.devices);
+}
+
+// a phone the owner does not know about shows up here, even if nobody looks at the PC
+function renderDevices(list) {
+  $('devBox').classList.toggle('hidden', !Array.isArray(list));
+  if (!Array.isArray(list)) return;
+  const box = $('devList'); box.replaceChildren();
+  list.forEach(d => {
+    const r = el('div', 'kv');
+    r.append(el('span', null, d.name + (d.self ? ' (dieses)' : '') + (d.guest ? ' · Gast' : '')),
+             el('span', null, d.controls ? 'steuert gerade' : d.online ? 'verbunden' : 'seit ' + d.created));
+    box.append(r);
+  });
+  const others = list.filter(d => !d.self).map(d => d.name + '|' + d.created);
+  const known = JSON.parse(localStorage.getItem('knownDev') || 'null');
+  if (known === null) { localStorage.setItem('knownDev', JSON.stringify(others)); return; } // first time: nothing to compare
+  const fresh = list.filter(d => !d.self && !known.includes(d.name + '|' + d.created));
+  if (fresh.length) {
+    $('devText').textContent = 'Neu am PC gekoppelt: ' + fresh.map(d => '„' + d.name + '“ (' + d.created + ')').join(', ') +
+      '. Warst du das nicht? Am PC in der Verwaltung entfernen – oder unten in den Einstellungen den Notfall-Stopp auslösen.';
+    $('devBanner').classList.remove('hidden');
+    $('btnDevOk').onclick = () => { localStorage.setItem('knownDev', JSON.stringify(others)); $('devBanner').classList.add('hidden'); };
+  } else localStorage.setItem('knownDev', JSON.stringify(others)); // removed devices drop out
+}
+
+// ---------- sleep timer
+function renderTimer(t) {
+  $('tmBanner').classList.toggle('hidden', !t);
+  if (!t) return;
+  const what = t.action === 'sleep' ? 'Energie sparen' : 'Herunterfahren';
+  let when;
+  if (t.final != null) when = 'in ' + t.final + ' Sekunden!';
+  else if (t.mode === 'time') when = 'in ' + Math.ceil(t.left / 60) + ' min (' + new Date(Date.now() + t.left * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr)';
+  else if (t.mode === 'net') when = 'sobald das Netzwerk ' + t.minutes + ' min ruhig ist' + (t.quiet ? ' (seit ' + Math.floor(t.quiet / 60) + ' min ruhig)' : ' (gerade noch Verkehr)');
+  else when = 'sobald „' + t.proc + '“ beendet ist';
+  $('tmText').textContent = 'Timer: ' + what + ' ' + when + '.';
+  $('tmBanner').classList.toggle('alarm', t.final != null);
+}
+function segVal(id) { const b = $(id).querySelector('button.on'); return b ? b.dataset.v : null; }
+function segInit(id, onChange) {
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    if (onChange) onChange(b.dataset.v);
+  });
+}
+function tmModeChanged(m) {
+  $('tmMinBox').classList.toggle('hidden', m === 'proc');
+  $('tmProcBox').classList.toggle('hidden', m !== 'proc');
+  $('tmMinLabel').textContent = m === 'net' ? 'Wenn das Netzwerk so viele Minuten ruhig war' : 'In Minuten';
+  $('tmHint').textContent = m === 'net' ? 'Ruhig heißt: weniger als 100 KB/s. Gut für Downloads und Updates.'
+    : m === 'proc' ? 'Zum Beispiel ein Render, ein Spiel-Update oder ein Installationsprogramm.'
+    : 'Herunterfahren kündigt Windows 30 Sekunden vorher an, Energie sparen genauso – abbrechen geht hier in der App.';
+  if (m === 'proc') fillProcSelect();
+}
+async function fillProcSelect() {
+  const sel = $('tmProc');
+  sel.replaceChildren(el('option', null, 'Lade …'));
+  if (!can('system')) { sel.replaceChildren(el('option', null, 'Dieses Handy darf die Programmliste nicht sehen.')); return; }
+  try {
+    const list = (await req({ cmd: 'procs' })).procs || [];
+    sel.replaceChildren();
+    list.filter(p => !p.lock || p.title).sort((a, b) => (b.title ? 1 : 0) - (a.title ? 1 : 0) || a.name.localeCompare(b.name))
+      .forEach(p => { const o = el('option', null, (p.desc || p.name) + (p.desc && p.desc !== p.name ? ' (' + p.name + ')' : '')); o.value = p.name; sel.append(o); });
+  } catch (e) { sel.replaceChildren(el('option', null, e.message)); }
+}
+segInit('tmAction');
+segInit('tmMode', tmModeChanged);
+segInit('tmQuick', v => { $('tmMin').value = v; });
+$('btnTimer').onclick = () => { tmModeChanged(segVal('tmMode')); openSheet('tmDlg'); };
+$('tmCancel').onclick = () => closeSheet('tmDlg');
+$('tmDlg').onclick = e => { if (e.target === $('tmDlg')) closeSheet('tmDlg'); };
+$('tmOk').onclick = async () => {
+  const mode = segVal('tmMode');
+  const p = { cmd: 'timer', mode, action: segVal('tmAction'), minutes: parseInt($('tmMin').value, 10) || 0 };
+  if (mode === 'proc') { p.proc = $('tmProc').value; if (!p.proc) return; }
+  const d = await action($('tmOk'), p, 'Timer gestellt');
+  if (d) { closeSheet('tmDlg'); renderTimer(d.timer); }
+};
+$('btnTmCancel').onclick = async () => {
+  const d = await action($('btnTmCancel'), { cmd: 'timer-cancel' }, 'Timer abgebrochen');
+  if (d) renderTimer(null);
+};
+
+// ---------- media and volume
+let audioLoaded = false, audioBusy = false, volDrag = false, mixTimer = null;
+const ICON_SPK = $('mMute').innerHTML;
+const ICON_MUTE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+async function loadAudio(quiet) {
+  if (!authed || document.hidden || audioBusy || !lastStatus || !can('media') || lastStatus.remote === false || volDrag) return;
+  audioBusy = true;
+  try { renderAudio(await req({ cmd: 'audio' }, true)); }
+  catch (e) { if (!quiet) toast(e.message, true); $('mPlaying').textContent = e.needAuth ? 'Zum Laden ↻ antippen' : e.message; }
+  finally { audioBusy = false; }
+}
+function renderAudio(a) {
+  const m = a.master;
+  $('mPlaying').textContent = a.playing ? 'Spielt: ' + a.playing
+    : m ? (m.name || 'Standard-Ausgabe') : 'Kein Ausgabegerät gefunden.';
+  $('mVol').disabled = !m; $('mMute').disabled = !m;
+  if (m && !volDrag) { $('mVol').value = m.vol; $('mVolNum').textContent = m.vol; }
+  if (m) { $('mMute').classList.toggle('off', m.mute); $('mMute').innerHTML = m.mute ? ICON_MUTE : ICON_SPK; }
+  const mic = a.mic;
+  $('mMic').disabled = !mic;
+  $('mMic').textContent = !mic ? 'Kein Mikrofon' : mic.mute ? 'Mikrofon ist aus' : 'Mikrofon ist an';
+  $('mMic').className = mic && mic.mute ? 'danger' : '';
+  $('mMic').style.flex = '1';
+  $('mMic').dataset.mute = mic && mic.mute ? '1' : '';
+  if (!$('mixDlg').classList.contains('hidden')) renderMix(a.apps || []);
+}
+async function audioSet(p, quiet) {
+  try { await req(Object.assign({ cmd: 'audio-set' }, p)); }
+  catch (e) { toast(e.message, true); }
+  if (!quiet) loadAudio(true);
+}
+let volT = null;
+$('mVol').oninput = () => {
+  volDrag = true; $('mVolNum').textContent = $('mVol').value;
+  clearTimeout(volT); volT = setTimeout(() => audioSet({ target: 'master', vol: +$('mVol').value }, true), 120);
+};
+$('mVol').onchange = () => { clearTimeout(volT); volDrag = false; audioSet({ target: 'master', vol: +$('mVol').value }); };
+$('mMute').onclick = () => audioSet({ target: 'master', mute: !$('mMute').classList.contains('off') });
+$('mMic').onclick = () => audioSet({ target: 'mic', mute: $('mMic').dataset.mute !== '1' });
+document.querySelectorAll('.mkeys button').forEach(b => b.onclick = async () => {
+  const d = await action(b, { cmd: 'media', key: b.dataset.k }, 'Gesendet');
+  if (d && d.playing) $('mPlaying').textContent = 'Spielt: ' + d.playing;
+});
+function renderMix(list) {
+  const box = $('mixList');
+  if (box.querySelector('input:active')) return; // the user is dragging right now
+  box.replaceChildren();
+  if (!list.length) box.append(el('div', 'empty', 'Gerade gibt kein Programm Ton aus.'));
+  list.forEach(x => {
+    const r = el('div', 'mixrow');
+    const v = el('div', 'vol');
+    const nm = el('div', 'nm');
+    nm.append(el('div', null, x.name), el('div', 'small', x.active ? 'spielt gerade' : 'still'));
+    const mute = el('button', x.mute ? 'off' : '');
+    mute.innerHTML = x.mute ? ICON_MUTE : ICON_SPK;
+    mute.setAttribute('aria-label', x.mute ? 'Ton an' : 'Ton aus');
+    mute.onclick = () => audioSet({ target: x.id, mute: !x.mute });
+    v.append(nm, mute);
+    const sl = el('div', 'vol');
+    const range = el('input'); range.type = 'range'; range.min = 0; range.max = 100; range.value = x.vol;
+    range.setAttribute('aria-label', 'Lautstärke ' + x.name);
+    const num = el('span', 'num', String(x.vol));
+    let t = null;
+    range.oninput = () => { num.textContent = range.value; clearTimeout(t); t = setTimeout(() => audioSet({ target: x.id, vol: +range.value }, true), 120); };
+    range.onchange = () => { clearTimeout(t); audioSet({ target: x.id, vol: +range.value }, true); };
+    sl.append(range, num);
+    r.append(v, sl);
+    box.append(r);
+  });
+}
+$('mMixer').onclick = async () => {
+  $('mixList').replaceChildren(el('div', 'empty', 'Lade …'));
+  openSheet('mixDlg');
+  try { const a = await req({ cmd: 'audio' }); renderAudio(a); renderMix(a.apps || []); }
+  catch (e) { $('mixList').replaceChildren(el('div', 'empty warn', e.message)); }
+  clearInterval(mixTimer);
+  mixTimer = setInterval(() => { if ($('mixDlg').classList.contains('hidden')) clearInterval(mixTimer); else loadAudio(true); }, 4000);
+};
+$('mixClose').onclick = () => closeSheet('mixDlg');
+$('mixDlg').onclick = e => { if (e.target === $('mixDlg')) closeSheet('mixDlg'); };
+
+// ---------- system monitor
+let sysTimer = null, sysBusy = false, procsShown = false;
+function startSys() { if (sysTimer) return; loadSys(); sysTimer = setInterval(loadSys, 2000); }
+function stopSys() { clearInterval(sysTimer); sysTimer = null; }
+function fmtBytes(b) {
+  if (b == null) return '–';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 || i === 0 ? Math.round(b) : b.toFixed(1).replace('.', ',')) + ' ' + u[i];
+}
+function fmtRate(bps) { return fmtBytes(bps) + '/s'; }
+function fmtUp(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + ' T ' : '') + h + ' h ' + m + ' min'; }
+function spark(tile, series, max, series2) {
+  const svg = $(tile).querySelector('svg');
+  const pts = (arr, top) => {
+    const v = arr.map(x => x < 0 ? null : x);
+    const n = 60, off = n - v.length;
+    let d = '', pen = false;
+    v.forEach((y, i) => {
+      if (y == null) { pen = false; return; }
+      const X = ((off + i) / (n - 1) * 100).toFixed(2), Y = (40 - Math.min(1, y / top) * 38 - 1).toFixed(2);
+      d += (pen ? 'L' : 'M') + X + ' ' + Y; pen = true;
+    });
+    return d;
+  };
+  const top = max || Math.max(1, ...series, ...(series2 || []));
+  const line = pts(series, top);
+  svg.querySelector('path.l').setAttribute('d', line);
+  const m = line.match(/^M([\d.]+)/), last = line.match(/([\d.]+) [\d.]+$/);
+  svg.querySelector('path.a').setAttribute('d', m && last && !line.slice(1).includes('M') ? line + 'L' + last[1] + ' 40L' + m[1] + ' 40Z' : '');
+  const l2 = svg.querySelector('path.l2');
+  if (l2) l2.setAttribute('d', series2 ? pts(series2, top) : '');
+}
+function tile(id, value, hot) {
+  const v = $(id).querySelector('.v');
+  v.innerHTML = '';
+  value.forEach(([t, small]) => { if (small) v.append(el('small', null, t)); else v.append(document.createTextNode(t)); });
+  $(id).classList.toggle('hot', !!hot);
+}
+function kv(box, k, v) { const r = el('div', 'kv'); r.append(el('span', null, k), el('span', null, v)); box.append(r); }
+async function loadSys() {
+  if (sysBusy || !authed || document.hidden || curTab !== 'pSys') return;
+  sysBusy = true;
+  try { renderSys(await req({ cmd: 'sysinfo' }, true)); }
+  catch (e) {
+    if (e.needAuth) { stopSys(); $('sysInfo').replaceChildren(el('div', 'empty', 'Zum Laden ↻ antippen')); }
+    else $('sysInfo').replaceChildren(el('div', 'empty warn', e.message));
+  }
+  finally { sysBusy = false; }
+}
+function renderSys(d) {
+  const h = d.hist || {};
+  const nv = (d.nvidia || [])[0];
+  tile('tCpu', [[d.cpu == null ? '–' : Math.round(d.cpu) + ' %']], d.cpu >= 90);
+  spark('tCpu', h.cpu || [], 100);
+  const ramPct = d.ramTotal ? d.ramUsed / d.ramTotal * 100 : 0;
+  tile('tRam', [[fmtBytes(d.ramUsed).replace(/ GB$/, '')], [' / ' + fmtBytes(d.ramTotal), true]], ramPct >= 90);
+  spark('tRam', h.ram || [], 100);
+  const g = d.gpu != null ? d.gpu : nv ? nv.load : null;
+  tile('tGpu', [[g == null ? '–' : Math.round(g) + ' %'], [nv && nv.temp != null ? '  ' + nv.temp + ' °C' : '', true]], nv && nv.temp >= 85);
+  spark('tGpu', h.gpu || [], 100);
+  tile('tNet', [['↓ ' + fmtRate(d.rx)]]);
+  $('tNet').querySelector('.k').textContent = 'Netzwerk · ↑ ' + fmtRate(d.tx);
+  spark('tNet', (h.rx || []).map(x => x * 1024), 0, (h.tx || []).map(x => x * 1024));
+
+  const info = $('sysInfo'); info.replaceChildren();
+  if (d.cpuName) kv(info, 'Prozessor', d.cpuName + ' · ' + d.cores + ' Threads');
+  kv(info, 'Arbeitsspeicher', fmtBytes(d.ramUsed) + ' von ' + fmtBytes(d.ramTotal) + ' belegt (' + Math.round(ramPct) + ' %)');
+  (d.nvidia || []).forEach(n => {
+    const parts = [];
+    if (n.load != null) parts.push(Math.round(n.load) + ' % Last');
+    if (n.temp != null) parts.push(n.temp + ' °C');
+    if (n.fan != null) parts.push('Lüfter ' + Math.round(n.fan) + ' %');
+    if (n.power != null) parts.push(Math.round(n.power) + ' W');
+    if (n.memUsed != null && n.memTotal) parts.push(fmtBytes(n.memUsed * 1048576) + ' / ' + fmtBytes(n.memTotal * 1048576) + ' Grafikspeicher');
+    kv(info, n.name, parts.join(' · '));
+  });
+  if (!(d.nvidia || []).length && d.gpuName) kv(info, 'Grafikkarte', d.gpuName + (d.gpu == null ? ' (Last nicht lesbar)' : ''));
+  kv(info, 'Läuft seit', fmtUp(d.up));
+  if (d.bat) kv(info, 'Akku', d.bat.pct + ' %' + (d.bat.ac ? ', am Netz' : ', Akkubetrieb'));
+  kv(info, 'Temperaturen', (nv ? 'Grafikkarte siehe oben. ' : '') + 'Prozessor-Temperatur und Lüfter liest Windows ohne Zusatztreiber nicht aus.');
+
+  const dk = $('sysDisks'); dk.replaceChildren();
+  (d.volumes || []).forEach(v => {
+    const used = v.total - v.free, pct = v.total ? used / v.total * 100 : 0;
+    const r = el('div', 'disk');
+    const t = el('div', 't');
+    t.append(el('span', null, v.name + (v.label ? ' ' + v.label : '')), el('span', 'small', fmtBytes(v.free) + ' frei von ' + fmtBytes(v.total)));
+    const bar = el('div', 'bar' + (pct >= 90 ? ' hot' : '')); const i = el('i'); i.style.width = pct.toFixed(1) + '%'; bar.append(i);
+    r.append(t, bar); dk.append(r);
+  });
+  (d.disks || []).forEach(x => {
+    const r = el('div', 'disk');
+    const t = el('div', 't');
+    const parts = [x.type, fmtBytes(x.size)];
+    if (x.temp != null) parts.push(x.temp + ' °C');
+    if (x.wear != null) parts.push(x.wear + ' % abgenutzt');
+    if (x.hours != null) parts.push(x.hours + ' Betriebsstunden');
+    const health = { ok: 'Gesund', warnung: 'Warnung', defekt: 'Defekt', unbekannt: 'Zustand unbekannt' }[x.health] || x.health;
+    const hs = el('span', x.health === 'ok' ? 'small' : 'warn', health);
+    t.append(el('span', null, x.name), hs);
+    r.append(t, el('div', 'small', parts.filter(Boolean).join(' · ')));
+    dk.append(r);
+  });
+  if (!dk.children.length) dk.append(el('div', 'empty', 'Keine Laufwerksdaten.'));
+}
+
+// ---------- task manager
+async function loadProcs() {
+  procsShown = true;
+  const box = $('procList'), b = $('btnProcs');
+  b.disabled = true; b.textContent = 'Lade …';
+  try {
+    const list = (await req({ cmd: 'procs' })).procs || [];
+    box.replaceChildren();
+    list.slice(0, 150).forEach(p => {
+      const r = el('div', 'proc');
+      const nm = el('div', 'nm');
+      nm.append(el('div', null, p.desc || p.name),
+        el('div', 'small', (p.desc && p.desc !== p.name ? p.name + ' · ' : '') + fmtBytes(p.mem) + (p.count > 1 ? ' · ' + p.count + '×' : '') + (p.title ? ' · ' + p.title : '')));
+      const cpu = el('div', 'cpu', p.cpu.toFixed(1).replace('.', ',') + ' %');
+      r.append(nm, cpu);
+      if (!p.lock && can('windows')) {
+        const end = el('button', 'danger', 'Beenden');
+        end.onclick = () => endProc(end, p);
+        r.append(end);
+      }
+      box.append(r);
+    });
+    if (!list.length) box.append(el('div', 'empty', 'Keine Programme gefunden.'));
+  } catch (e) { box.replaceChildren(el('div', 'empty warn', e.message)); }
+  finally { b.disabled = false; b.textContent = 'Neu laden'; }
+}
+async function endProc(btn, p) {
+  const label = p.desc || p.name;
+  if (!(await ask('„' + label + '“ beenden?', 'Das Programm wird gebeten, sich zu schließen – wie mit dem X am Fenster.' + (p.count > 1 ? ' Alle ' + p.count + ' Teile.' : ''), 'Beenden', true))) return;
+  const d = await action(btn, { cmd: 'proc-end', name: p.name }, 'Beendet');
+  if (d && d.left > 0 && await ask('Erzwingen?', d.msg, 'Erzwingen', true))
+    await action(btn, { cmd: 'proc-end', name: p.name, force: true }, 'Beendet');
+  setTimeout(loadProcs, 400);
+}
+$('btnProcs').onclick = loadProcs;
+
+// ---------- emergency stop
+$('btnPanic').onclick = async () => {
+  if (!(await ask('Notfall-Stopp?', 'Fernzugriff sofort aus, laufende Fernsteuerung beenden, PC sperren. Wieder einschalten geht nur am PC in der Verwaltung – auch von diesem Handy aus nicht.', 'Jetzt stoppen', true))) return;
+  await action($('btnPanic'), { cmd: 'panic' }, 'Notfall-Stopp ausgelöst');
+};
 
 // ---------- wiring
 let curTab = 'pPc';
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
   curTab = b.dataset.tab;
   document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === b));
-  ['pPc', 'pApps', 'pWins', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
+  ['pPc', 'pApps', 'pWins', 'pSys', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
   window.scrollTo(0, 0);
+  if (curTab === 'pSys') startSys(); else stopSys();
+  if (curTab === 'pPc') loadAudio(true);
   if (curTab === 'pWins') loadWins();
   if (curTab === 'pApps' && !appsLoaded) loadApps();
 });
 $('search').oninput = renderApps;
-$('btnRefresh').onclick = () => { refresh(); if (curTab === 'pWins') loadWins(); else if (curTab === 'pApps') loadApps(); };
+$('btnRefresh').onclick = () => {
+  refresh();
+  if (curTab === 'pWins') loadWins(); else if (curTab === 'pApps') loadApps();
+  else if (curTab === 'pSys') { loadSys(); if (procsShown) loadProcs(); } else if (curTab === 'pPc') loadAudio(true);
+};
 $('btnMain').onclick = () => {
   const mode = $('btnMain').dataset.mode;
   if (mode === 'lock') action($('btnMain'), { cmd: 'lock' }, 'PC gesperrt');
@@ -635,7 +1128,15 @@ $('btnPwrCancel').onclick = async () => {
   const d = await action($('btnPwrCancel'), { cmd: 'power', action: 'cancel' }, 'Abgebrochen');
   if (d) setPower(null);
 };
-$('btnRemote').onclick = () => openPin('remote');
+$('btnRemote').onclick = async () => {
+  // a guest has no unlock password: there a person at the PC says yes or no
+  if (lastStatus && lastStatus.guest) {
+    if (await ask('PC fernsteuern?', 'Am PC erscheint eine Frage. Jemand dort muss innerhalb von 20 Sekunden auf „Erlauben“ klicken.', 'Anfragen'))
+      remoteStart('');
+    return;
+  }
+  openPin('remote');
+};
 
 // the unlock password sheet, for unlocking and for starting remote control
 let pinMode = 'unlock';
@@ -644,14 +1145,24 @@ function openPin(mode) {
   const remote = mode === 'remote';
   $('pinTitle').textContent = remote ? 'PC fernsteuern' : 'PC entsperren';
   $('pinText').textContent = remote
-    ? 'Zur Sicherheit auch hier dein Entsperr-Passwort. Am PC sieht man danach oben einen Hinweis, dass dieses Handy steuert.'
+    ? 'Zur Sicherheit auch hier dein Entsperr-Passwort. Am PC sieht man danach oben einen Hinweis, dass dieses Handy steuert.' +
+      (lastStatus && lastStatus.ask ? ' Außerdem muss jemand am PC die Sitzung erlauben (20 Sekunden Zeit).' : '')
     : 'Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.';
   $('pinOk').textContent = remote ? 'Verbinden' : 'Entsperren';
   $('pinIn').value = '';
   $('pinDlg').classList.remove('hidden');
+  syncBack();
   $('pinIn').focus();
 }
-function closePin() { $('pinIn').value = ''; $('pinDlg').classList.add('hidden'); }
+function closePin() { $('pinIn').value = ''; $('pinDlg').classList.add('hidden'); syncBack(); }
+// Android's back button closes an open sheet instead of the app
+let backOn = false;
+function syncBack() {
+  const on = ['askDlg', 'pinDlg', 'tmDlg', 'mixDlg'].some(id => !$(id).classList.contains('hidden'));
+  if (on !== backOn) { backOn = on; FS.call('back', on ? '1' : '0'); }
+}
+function openSheet(id) { $(id).classList.remove('hidden'); syncBack(); }
+function closeSheet(id) { $(id).classList.add('hidden'); syncBack(); if (id === 'mixDlg') clearInterval(mixTimer); }
 
 // own yes/no sheet: window.confirm() does nothing inside the Android WebView (always "no")
 let askResolve = null;
@@ -663,10 +1174,12 @@ function ask(title, text, yesLabel, danger) {
   y.textContent = yesLabel || 'OK';
   y.className = danger ? 'danger fill' : 'primary';
   $('askDlg').classList.remove('hidden');
+  syncBack();
   return new Promise(r => { askResolve = r; });
 }
 function askDone(v) {
   $('askDlg').classList.add('hidden');
+  syncBack();
   const r = askResolve; askResolve = null;
   if (r) r(v);
 }
@@ -710,7 +1223,11 @@ $('btnUnpair').onclick = async () => {
   if (!(await ask('Entkoppeln?', 'Dieses Handy wirklich vom PC entkoppeln? Danach musst du es am PC neu koppeln.', 'Entkoppeln', true))) return;
   await FS.call('unpair'); clearLists(); await init();
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopSys(); return; }
+  refresh(true);
+  if (curTab === 'pSys' && authed) startSys();
+});
 
 async function init() {
   state = await FS.call('state');
@@ -730,8 +1247,9 @@ async function init() {
   if (authed) { show('vMain'); refresh(); if (!appsLoaded) loadApps(); checkUpdate(); }
   else show('vLock');
 }
+syncBack();
 clearInterval(timer);
-timer = setInterval(() => refresh(true), 6000);
+timer = setInterval(() => { refresh(true); if (curTab === 'pPc') loadAudio(true); }, 6000);
 init();
 </script>
 </body>

@@ -298,6 +298,8 @@ public final class Proto {
         if (r.code == 403) {
             if ("zeit".equals(field(r.body, "err")))
                 throw new ProtoException("Uhrzeit von Handy und PC weicht mehr als 1 Minute ab. Bitte automatische Uhrzeit einschalten.", false);
+            if ("abgelaufen".equals(field(r.body, "err")))
+                throw new ProtoException("Der Gastzugang ist abgelaufen. Für neuen Zugriff muss dieses Handy am PC neu gekoppelt werden.", false);
             throw new ProtoException("Zugriff verweigert. Wurde dieses Handy am PC entfernt? Dann neu koppeln.", false);
         }
         if (r.code != 200) throw new ProtoException("PC meldet Fehler " + r.code + ".", false);

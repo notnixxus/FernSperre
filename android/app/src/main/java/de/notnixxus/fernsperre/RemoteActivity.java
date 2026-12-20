@@ -133,12 +133,33 @@ public class RemoteActivity extends Activity {
     private final boolean[] modOn = new boolean[4];
     private final Button[] modBtn = new Button[4];
 
+    // connection quality shown at the top: answer time of the last ping, pictures and data per second
+    private volatile long pingSentAt, rttMs = -1;
+    private final java.util.concurrent.atomic.AtomicInteger frames = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicLong bytesIn = new java.util.concurrent.atomic.AtomicLong();
+    private TextView stats;
+
     private final Runnable pinger = new Runnable() {
         @Override
         public void run() {
             if (over) return;
+            pingSentAt = SystemClock.uptimeMillis();
             send(new byte[]{RemoteChannel.PING});
             ui.postDelayed(this, 5000);
+        }
+    };
+
+    private final Runnable statTick = new Runnable() {
+        @Override
+        public void run() {
+            if (over) return;
+            int f = frames.getAndSet(0);
+            long kbit = bytesIn.getAndSet(0) * 8 / 1000;
+            long r = rttMs;
+            stats.setText((r < 0 ? "– ms" : r + " ms") + " · " + f + " fps · " +
+                    (kbit >= 1000 ? String.format(java.util.Locale.GERMANY, "%.1f Mbit/s", kbit / 1000.0) : kbit + " kbit/s"));
+            stats.setTextColor(r > 250 ? 0xFFE5383B : 0xFF8E8E8E);
+            ui.postDelayed(this, 1000);
         }
     };
 
@@ -159,7 +180,8 @@ public class RemoteActivity extends Activity {
         Thread t = new Thread(this::readLoop, "remote-read");
         t.setDaemon(true);
         t.start();
-        ui.postDelayed(pinger, 5000);
+        ui.postDelayed(pinger, 1000);
+        ui.postDelayed(statTick, 1000);
         ui.postDelayed(() -> help.setVisibility(View.GONE), 9000);
         if (Build.VERSION.SDK_INT >= 33) {
             android.window.OnBackInvokedCallback cb = this::onBack;
@@ -245,13 +267,16 @@ public class RemoteActivity extends Activity {
                     break;
                 }
                 byte t = m[0];
-                if (t == RemoteChannel.FRAME) onFrame(m);
+                bytesIn.addAndGet(m.length);
+                if (t == RemoteChannel.FRAME) { frames.incrementAndGet(); onFrame(m); }
                 else if (t == RemoteChannel.INFO) onInfo(new String(m, 1, m.length - 1, StandardCharsets.UTF_8));
                 else if (t == RemoteChannel.END) {
                     reason = new String(m, 1, m.length - 1, StandardCharsets.UTF_8);
                     if (reason.length() > 300) reason = reason.substring(0, 300);
                     break;
-                } else if (t != RemoteChannel.PONG) throw new SecurityException("unbekannte Nachricht");
+                } else if (t == RemoteChannel.PONG) {
+                    if (pingSentAt != 0) rttMs = SystemClock.uptimeMillis() - pingSentAt;
+                } else throw new SecurityException("unbekannte Nachricht");
             }
         } catch (SocketTimeoutException e) {
             reason = "Der PC antwortet nicht mehr.";
@@ -639,6 +664,13 @@ public class RemoteActivity extends Activity {
         top.addView(bKeys);
         top.addView(bMon);
         top.addView(bQual);
+        stats = new TextView(this);
+        stats.setTextColor(0xFF8E8E8E);
+        stats.setTextSize(12);
+        stats.setGravity(Gravity.CENTER_VERTICAL);
+        stats.setPadding(dp(10), 0, dp(10), 0);
+        stats.setText("– ms");
+        top.addView(stats, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(scroller(top), new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // middle: the PC's screen, with notes on top

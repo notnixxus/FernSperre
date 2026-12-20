@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -16,6 +17,60 @@ namespace FernSperre
         public string Mac { get; set; }
         public string Created { get; set; }
         public string LastSeen { get; set; }
+        public List<string> Perms { get; set; } // null = everything (also all phones paired before 1.12)
+        public bool Guest { get; set; }          // guest access: never unlock, remote control only with consent at the PC
+        public long Expires { get; set; }        // epoch ms, 0 = never; the phone is removed once it is over
+        public long CreatedMs { get; set; }
+
+        public bool Expired(long now) { return Expires != 0 && now >= Expires; }
+    }
+
+    /// What a paired phone may do. Checked in the service for every command.
+    static class Perm
+    {
+        public const string Lock = "lock", Unlock = "unlock", Power = "power", Apps = "apps", Windows = "windows",
+                            Control = "control", Media = "media", System = "system";
+        public static readonly string[] All = { Lock, Unlock, Power, Apps, Windows, Control, Media, System };
+        public static readonly Dictionary<string, string> Names = new Dictionary<string, string>
+        {
+            { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Herunterfahren, Neustart, Timer" },
+            { Apps, "Programme öffnen" }, { Windows, "Fenster und Programme beenden" }, { Control, "Fernsteuerung" },
+            { Media, "Medien und Lautstärke" }, { System, "Systemmonitor und Taskmanager" }
+        };
+        public static readonly Dictionary<string, string> Short = new Dictionary<string, string>
+        {
+            { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Ausschalten" }, { Apps, "Programme" },
+            { Windows, "Fenster" }, { Control, "Fernsteuerung" }, { Media, "Medien" }, { System, "System" }
+        };
+        public static readonly string[] GuestDefault = { Lock, Media, System };
+
+        public static bool Has(Device d, string p)
+        {
+            if (d == null) return false;
+            if (d.Guest && p == Unlock) return false; // the Windows password is never a guest's business
+            return d.Perms == null || d.Perms.Contains(p);
+        }
+
+        public static List<string> Of(Device d)
+        {
+            return All.Where(p => Has(d, p)).ToList();
+        }
+
+        /// Known names only, in the usual order.
+        public static List<string> Clean(System.Collections.IEnumerable list)
+        {
+            var set = new HashSet<string>();
+            if (list != null) foreach (var o in list) if (o is string) set.Add((string)o);
+            return All.Where(set.Contains).ToList();
+        }
+
+        public static string Describe(Device d)
+        {
+            var have = Of(d);
+            if (have.Count == All.Length) return "Alles";
+            if (have.Count == 0) return "Nichts";
+            return string.Join(", ", have.Select(p => Short[p]));
+        }
     }
 
     public class Cred
@@ -33,6 +88,7 @@ namespace FernSperre
         public bool RemoteEnabled { get; set; }
         public bool UnlockEnabled { get; set; }
         public bool ControlOn { get; set; } // remote control of the whole PC allowed (Verwaltung, off by default)
+        public bool ControlAsk { get; set; } // every remote-control session has to be allowed at the PC (guests: always)
         public Cred Cred { get; set; }
         public List<Device> Devices { get; set; }
         // own unlock password (PBKDF2-SHA256), asked by the app before every unlock
