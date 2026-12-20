@@ -4,18 +4,11 @@
 
 FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) und einer App für das Handy (Android 11 oder neuer). Nach dem einmaligen Koppeln steuert das Handy den PC über eine verschlüsselte Verbindung. Ein Server im Internet, ein Konto oder ein Abo braucht es nicht.
 
-<p align="center">
-  <img src="docs/bilder/handy-entsperrt.png" width="230" alt="App: PC ist entsperrt">
-  <img src="docs/bilder/handy-gesperrt.png" width="230" alt="App: PC ist gesperrt">
-  <img src="docs/bilder/handy-countdown.png" width="230" alt="App: PC fährt in 20 Sekunden herunter">
-</p>
-
----
-
 ## Inhalt
 
 - [Downloads](#downloads)
-- [Neu in 1.10.1 Alpha](#neu-in-1101-alpha)
+- [Neu in 1.10.1 Alpha 2](#neu-in-1101-alpha-2)
+- [Live-Bedienung einrichten](#live-bedienung-einrichten)
 - [Was FernSperre kann](#was-fernsperre-kann)
 - [So sieht es aus](#so-sieht-es-aus)
 - [Einrichten in 5 Schritten](#einrichten-in-5-schritten)
@@ -37,15 +30,54 @@ FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) u
 | Version | Windows | Android |
 |---|---|---|
 | **Stabil** | [v1.10.0 – EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.0/FernSperre.exe) | [v1.9.1 – APK](https://github.com/notnixxus/FernSperre/releases/download/v1.9.1/FernSperre.apk) |
-| **1.10.1 Alpha** | [EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre.exe) | [Alpha-APK](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/FernSperre-Alpha.apk) |
+| **1.10.1 Alpha 2** | [EXE](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha.2/FernSperre.exe) | [Alpha-APK](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha.2/FernSperre-Alpha.apk) |
 
-[Alle Releases](https://github.com/notnixxus/FernSperre/releases) · [SHA-256-Prüfsummen für die Alpha](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha/SHA256SUMS.txt)
+[Alle Releases](https://github.com/notnixxus/FernSperre/releases) · [SHA-256-Prüfsummen für Alpha 2](https://github.com/notnixxus/FernSperre/releases/download/v1.10.1-alpha.2/SHA256SUMS.txt)
 
 **Windows 10/11 (x64) · Android 11 oder neuer**
 
-## Neu in 1.10.1 Alpha
+## Neu in 1.10.1 Alpha 2
 
-Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-alpha) erweitert FernSperre um Dateiaustausch, Werkzeuge und mehrere PC-Profile. Die Android-App „FernSperre Alpha“ kann parallel zur regulären App installiert werden und erhält eine eigene Kopplung. Die Alpha-EXE aktualisiert die vorhandene FernSperre-Installation am PC einschließlich Windows-Dienst und Anmeldebaustein.
+**Vom Handy ins gewünschte Fenster.** Mit **+ Live** startest du ein Programm und gelangst zur Fensterauswahl. Öffne dort **Live** und tippe auf **Bedienen**, um die Freigabe am PC anzufragen. Das Fenster bleibt auch im Querformat sichtbar. Über **Bild** blendest du die Werkzeugleiste aus und über **Menü** wieder ein.
+
+<p align="center">
+  <img src="docs/bilder/alpha2-remote.png" width="880" alt="Live-Ansicht im Querformat mit freigegebenem Editor und Bedienelementen">
+</p>
+
+### Live-Bedienung einrichten
+
+1. Aktualisiere am PC die EXE und installiere auf dem Handy die Alpha-APK. Wer Alpha 1 nutzt, kann die APK mit demselben Signierzertifikat direkt aktualisieren. Die reguläre Android-App nutzt ein eigenes Paket. Bei der ersten Alpha-Installation ist eine neue Kopplung nötig.
+2. Wähle das Handy in der PC-Verwaltung aus. Aktiviere unter **Rechte…** die Rechte **Fenster steuern**, **Live-Ansicht** und **Live-Bedienung**. Zum Starten von Apps brauchst du zusätzlich **Programme**.
+3. Wähle am Handy unter **Fenster** ein sichtbares Fenster, tippe auf **Live → Bedienen** und bestätige am entsperrten PC den Gerätenamen und das Fenster. Die Freigabe läuft maximal zehn Minuten und lässt sich am PC über **Sofort beenden** schließen.
+4. Wechsle zwischen **Ansicht** zum Zoomen und **Antippen** zum Bedienen. Tippe auf ein Textfeld und öffne **Schreiben**. In unterstützten Windows-Editoren fügt **Einfügen** am Cursor ein oder ersetzt die Auswahl. In anderen unterstützten Textfeldern wird der Text angehängt. **Am PC kopieren** legt den Text in die Windows-Zwischenablage. Mit Strg+V kannst du ihn dort einfügen.
+
+Die Bedienung setzt das freigegebene Fenster im Vordergrund voraus. Windows muss die jeweilige Schaltfläche, Liste oder das Eingabefeld für die Bedienung zugänglich machen. Passwortfelder sind gesperrt. Bei Spielen, Anwendungen mit eigener Oberfläche und erhöhten Rechten können einzelne oder alle Aktionen fehlen.
+
+### Programme, Farben und Werkzeuge
+
+<p align="center">
+  <img src="docs/bilder/alpha2-dashboard.png" width="30%" alt="Startseite im Nachtmodus mit mintfarbenem Akzent">
+  <img src="docs/bilder/alpha2-colors.png" width="30%" alt="Helles Profil mit Farbwahl und Hex-Eingabe">
+  <img src="docs/bilder/alpha2-catalog.png" width="30%" alt="Schwarze Programmliste mit Öffnen und Live-Start">
+</p>
+
+- **Programme** zeigt auch Treffer jenseits der ersten 300 Einträge. Fehlt eine App, wähle am PC über das Schloss im Infobereich **Programm freigeben…** und eine lokale EXE. Aktualisiere danach die Liste am Handy. Die Auswahl gilt für alle Geräte mit Programmrecht bis zum Ende des Hintergrundprogramms. **Zusätzliche Programme entfernen** widerruft diese Freigaben.
+- **Profil** speichert pro PC die Darstellung **Nacht**, **Schwarz** oder **Hell**. Wähle eine von sechs Akzentfarben oder gib einen Hex-Wert ein. Der sichtbare Farbton passt sich für bessere Lesbarkeit an.
+- **Fenster** bietet eine Suche, den Speicherbedarf des jeweiligen Prozesses und den Status minimierter Fenster. Die Live-Ansicht hat die Bildmodi **Auto**, **Flüssig** und **Details**.
+- **Dateien** kann die ausgewählten Dateien auf Bilder filtern. Bei gleichen Namen hast du die Wahl zwischen Anhalten, Überspringen und einer nummerierten Kopie.
+
+<p align="center">
+  <img src="docs/bilder/alpha2-typing.png" width="34%" alt="Texteingabe mit Einfügen und Am PC kopieren">
+  <img src="docs/bilder/alpha2-live-tools.png" width="34%" alt="Mediensteuerung, PowerPoint und Systemwerte">
+</p>
+
+Die sechs Bilder stammen aus der App-Vorschau mit Beispieldaten. Die angezeigten Messwerte und der Editorinhalt sind simuliert.
+
+[Alpha 2 auf GitHub](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-alpha.2) · [Quellcode der Alpha 2](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha.2)
+
+### Weitere Funktionen seit Alpha 1
+
+Die Alpha-EXE aktualisiert die vorhandene FernSperre-Installation am PC einschließlich Windows-Dienst und Anmeldebaustein.
 
 | Funktion | Möglichkeiten |
 |---|---|
@@ -64,7 +96,7 @@ Die [Vorabversion](https://github.com/notnixxus/FernSperre/releases/tag/v1.10.1-
 3. Tippe auf dem Handy unter **Dateien** auf **Ordner öffnen**. Bestätige am entsperrten PC die Anfrage, wähle einen Austauschordner und öffne ihn am Handy erneut.
 4. Zum Senden wählst du Dateien, Fotos oder einen Ordner am Handy und bestätigst **Senden**. Zum Empfangen wählst du einen Zielordner am Handy und anschließend **Speichern** oder **Ordner sichern** beim gewünschten PC-Eintrag.
 
-Die Freigabe endet nach zehn Minuten oder über **Sofort beenden** am PC. Es kann jeweils eine Datei- oder Werkzeugsitzung aktiv sein. Pro Übertragung sind bis zu 500 unterstützte Dateien und 512 MiB möglich. Pro PC-Freigabe sind maximal 512 MiB Upload möglich. Leere Ordner, versteckte Dateien und nicht unterstützte Formate werden ausgelassen. Vorhandene PC-Dateien werden vor Überschreiben geschützt.
+Die Freigabe endet nach zehn Minuten oder über **Sofort beenden** am PC. Für Dateien, Werkzeuge und Live-Bedienung kann jeweils nur eine dieser Freigaben aktiv sein. Pro Übertragung sind bis zu 500 unterstützte Dateien und 512 MiB möglich. Pro PC-Freigabe sind maximal 512 MiB Upload möglich. Leere Ordner, versteckte Dateien und nicht unterstützte Formate werden ausgelassen. Vorhandene PC-Dateien werden vor Überschreiben geschützt.
 
 ### Alpha testen und später den Originalschlüssel nachtragen
 
@@ -72,16 +104,14 @@ Die Alpha wurde mit einer eigenen Android-Signatur gebaut. Für ein späteres Up
 
 [Ausführliche Alpha-Anleitung mit Signierung, Build und Testablauf](https://github.com/notnixxus/FernSperre/blob/v1.10.1-alpha/docs/alpha-1.10.1.md)
 
-| Automatische Prüfung beim Alpha-Release | Ergebnis |
+| Automatische Prüfung für Alpha 2 | Ergebnis |
 |---|---|
-| Kernlogik, Berechtigungen, Dateien, Werkzeuge und Profile | 131 Prüfungen bestanden |
+| Kernlogik, Berechtigungen, Dateien, Werkzeuge und Profile | 156 Prüfungen bestanden |
 | Protokolltest mit der fertigen Windows-EXE | 32 Prüfungen bestanden |
 | Oberfläche mit simulierter Gegenstelle | Bestanden |
 | APK-Signatur und erneute SHA-256-Prüfung der GitHub-Downloads | Bestanden |
 
-Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Freie Maus- und Tastatursteuerung, automatische Synchronisierung, Streaming und dedizierte OBS-/Spotify-Anbindungen sind weitere Entwicklungsideen.
-
-[Alpha-Quellcode und Hinweise](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha) · [Pull Request #2](https://github.com/notnixxus/FernSperre/pull/2)
+Der Praxistest mit einem echten Android-Gerät und installiertem Windows-Dienst steht noch aus. Weitere Entwicklungsideen sind freie Maus- und Tastatursteuerung, automatische Synchronisierung, Audio- und Videostreaming und spezielle OBS- und Spotify-Anbindungen.
 
 ---
 
@@ -272,7 +302,7 @@ FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein 
 - **Geheimnisse** liegen verschlüsselt (DPAPI als SYSTEM) in `C:\ProgramData\FernSperre`. Nur SYSTEM und Administratoren haben Zugriff auf den Ordner.
 - **Verwaltung** und alles, was Rechte ändert (koppeln, Passwörter, entfernen), geht nur mit Adminrechten.
 - **Prozesse prüfen einander:** Hintergrundprogramm, Verwaltung und Anmeldebaustein reden nur über Named Pipes und prüfen jeweils, dass am anderen Ende der echte Dienst sitzt.
-- **Programme öffnen** heißt nur: Einträge aus dem Startmenü. Beliebige Befehle sind nicht möglich.
+- **Programme öffnen** verwendet Einträge aus dem Startmenü und in Alpha 2 zusätzlich die lokal freigegebenen Programme. Das Handy übermittelt jeweils eine Programm-ID.
 - **Live-Ansicht** zeigt immer nur das eine gewählte Fenster, nie den ganzen Bildschirm. Die Bilder laufen über dieselbe verschlüsselte Verbindung. Sobald ein Handy zuschaut, erscheint am PC ein Hinweis und ein Eintrag im Protokoll. Programme, die ihren Inhalt schützen (z. B. manche Passwort-Manager), liefern kein Bild. In der Verwaltung lässt sich die Live-Ansicht ganz abschalten.
 - **Protokoll:** Alles wird mitgeschrieben und ist in der Verwaltung zu sehen. Warnungen erscheinen zusätzlich als Hinweis am PC.
 - **PC starten** ist bewusst einfach: Das Startsignal ist ein normales Wake-on-LAN-Paket ohne Geheimnis. Jeder im selben Heimnetz könnte den PC damit einschalten, mehr aber nicht. Zugriff gibt es danach trotzdem nur mit Kopplung, und anmelden muss man sich am PC selbst. Die App sendet das Signal nur nach Fingerabdruck oder PIN und nur ins lokale Netz.
@@ -315,7 +345,7 @@ flowchart LR
 
 ## App-Updates über den PC
 
-Wenn `FernSperre.exe` eine neuere, passend signierte reguläre APK enthält, meldet die App beim nächsten Öffnen „Neue App-Version … ist auf dem PC bereit“. Ein Tipp auf **Jetzt aktualisieren** genügt. Die veröffentlichten Windows-EXEs v1.10.0 und v1.10.1-alpha werden ohne eingebettete APK ausgeliefert. Installiere die passende APK separat über [Downloads](#downloads).
+Wenn `FernSperre.exe` eine neuere, passend signierte reguläre APK enthält, meldet die App beim nächsten Öffnen „Neue App-Version … ist auf dem PC bereit“. Ein Tipp auf **Jetzt aktualisieren** genügt. Die veröffentlichten Windows-EXEs v1.10.0, v1.10.1-alpha und v1.10.1-alpha.2 werden ohne eingebettete APK ausgeliefert. Installiere die passende APK separat über [Downloads](#downloads).
 
 - Die App lädt das Update nur vom gekoppelten PC. Version, Größe und Prüfsumme kommen verschlüsselt, der Download-Link gilt einmal und 10 Minuten.
 - Vor der Installation prüft die App Prüfsumme, Paketname, Version und Signatur. Android installiert ohnehin nur Updates mit demselben Schlüssel.
@@ -418,7 +448,7 @@ javac -encoding UTF-8 -d $env:TEMP\fsjava android\app\src\main\java\de\notnixxus
 java -cp $env:TEMP\fsjava TestClient (Get-Content $env:TEMP\fstest\code.txt)
 ```
 
-Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#aus`, `#startet`, `#programme`, `#koppeln`.
+Im [Quellcode der Alpha 2](https://github.com/notnixxus/FernSperre/tree/v1.10.1-alpha.2) kannst du die Beispielansichten über `ui-vorschau.html#remote`, `#typing`, `#dashboard`, `#colors`, `#catalog` und `#live-tools` aufrufen. Für den Protokolltest mit einer EXE ohne eingebettete App ergänze `--no-apk` hinter dem Kopplungscode.
 
 ---
 
