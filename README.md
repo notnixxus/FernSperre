@@ -1,470 +1,484 @@
 # FernSperre
 
-**Den Windows-PC mit dem Android-Handy sperren, entsperren, starten, herunterfahren und fernsteuern – im Heimnetz und von unterwegs.**
+**Lock, unlock, start, shut down and remote-control your Windows PC from your Android phone – at home and on the go.**
 
-FernSperre besteht aus zwei Teilen: einem Programm für den PC (Windows 10/11) und einer App für das Handy (Android 11 oder neuer). Nach dem einmaligen Koppeln steuert das Handy den PC über eine verschlüsselte Verbindung. Ein Server im Internet, ein Konto oder ein Abo braucht es nicht.
+FernSperre has two parts: a program for the PC (Windows 10/11) and an app for the phone (Android 11 or newer). After a one-time pairing, the phone controls the PC over an encrypted connection. No internet server, no account, no subscription.
+
+> The user interface of the app and the PC program is in **German**. This README is in English.
 
 <p align="center">
-  <img src="docs/bilder/handy-entsperrt.png" width="230" alt="App: PC ist entsperrt">
-  <img src="docs/bilder/handy-gesperrt.png" width="230" alt="App: PC ist gesperrt">
-  <img src="docs/bilder/handy-countdown.png" width="230" alt="App: PC fährt in 20 Sekunden herunter">
+  <img src="docs/bilder/handy-entsperrt.png" width="230" alt="App: PC is unlocked">
+  <img src="docs/bilder/handy-gesperrt.png" width="230" alt="App: PC is locked">
+  <img src="docs/bilder/handy-countdown.png" width="230" alt="App: PC shuts down in 20 seconds">
 </p>
 
 ---
 
-## Inhalt
+## Contents
 
 - [Downloads](#downloads)
-- [Aktueller Stand im Quellcode](#aktueller-stand-im-quellcode)
-- [Ältere Versionen](#ältere-versionen)
-- [Was FernSperre kann](#was-fernsperre-kann)
-- [So sieht es aus](#so-sieht-es-aus)
-- [Einrichten in 5 Schritten](#einrichten-in-5-schritten)
-- [Bedienung](#bedienung)
-- [Von unterwegs mit Tailscale](#von-unterwegs-mit-tailscale)
-- [Sicherheit](#sicherheit)
-- [So funktioniert es intern](#so-funktioniert-es-intern)
-- [Updates aus der App](#updates-aus-der-app)
-- [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
-- [Selbst bauen](#selbst-bauen)
+- [Current version](#current-version)
+- [Older versions](#older-versions)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Setup in 5 steps](#setup-in-5-steps)
+- [Usage](#usage)
+- [Updates from the app](#updates-from-the-app)
+- [On the go with Tailscale](#on-the-go-with-tailscale)
+- [Security](#security)
+- [How it works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
+- [Building it yourself](#building-it-yourself)
 - [Tests](#tests)
-- [Projektaufbau](#projektaufbau)
-- [Grenzen](#grenzen)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
 
 ---
 
 ## Downloads
 
-**[Neueste Version](https://github.com/notnixxus/FernSperre/releases/latest)**: dort `FernSperre.exe` für den PC und die APK für das Handy. Ab 1.15 aktualisieren sich beide danach aus der App heraus (siehe [Updates aus der App](#updates-aus-der-app)).
+**[Latest release](https://github.com/notnixxus/FernSperre/releases/latest)**: `FernSperre.exe` for the PC and the APK for the phone. From version 1.15 on, both update themselves from within the app (see [Updates from the app](#updates-from-the-app)).
 
-[Alle Releases](https://github.com/notnixxus/FernSperre/releases)
+[All releases](https://github.com/notnixxus/FernSperre/releases)
 
-**Windows 10/11 (x64) · Android 11 oder neuer**
+**Windows 10/11 (x64) · Android 11 or newer**
 
-## Aktueller Stand im Quellcode
+## Current version
 
-`main` ist schlanker als die 1.10.1 Alpha (PC-Programm 1.16.0, App 1.16). **Neu in 1.15:** PC-Programm und App lassen sich aus der App heraus aktualisieren (siehe [Updates aus der App](#updates-aus-der-app)). Dabei geblieben sind Sperren, Entsperren, Starten, Ausschalten mit Timer, Programme, Fenster, die **Fernsteuerung**, Rechte und Gäste, Notfall-Stopp, mehrere PC-Profile und das Widget. **Getestet ist er mit automatischen Tests und einem Protokolltest gegen den Testserver, noch nicht auf echter Hardware.**
+**PC program 1.16.0 · app 1.16** (published as the **Alpha** app, package `de.notnixxus.fernsperre.alpha`).
 
-Was sich gegenüber der Alpha ändert:
+- **New in 1.15/1.16:** the PC program and the app can be updated from within the app. No more downloading a new EXE by hand.
+- **Remote control** (see the screen and operate it with touch and keyboard, similar to AnyDesk) replaces the old live view. It is also available directly in the **Windows** tab.
+- **Removed:** file sharing (shared folders), media and volume control, system monitor, task manager and the tools (slides, diagnostics, Windows Update status). Fewer features mean less to attack.
+- Rights per phone: **Lock, Unlock, Power & timer, Programs, Windows, Remote control**. Phones paired before rights existed keep all six.
+- **Guests** are removed automatically when their access expires. Other phones with an expiry date stay paired but can do nothing until you extend their access on the PC.
+- **Emergency stop** turns everything off at once.
 
-- Die **Live-Ansicht** ist weg. An ihre Stelle tritt die **Fernsteuerung** (Bildschirm sehen und mit Fingern und Tastatur bedienen), auch direkt im Reiter **Fenster**.
-- **Entfernt:** Dateiaustausch, Medien- und Lautstärkesteuerung, Systemmonitor, Taskmanager und die Werkzeuge (Folien, Diagnose, Windows-Update-Status). Weniger Funktionen heißt auch weniger, was angegriffen werden kann.
-- Die Rechte heißen jetzt: Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster, Fernsteuern. Handys, die schon vor den Rechten gekoppelt waren, behalten alle sechs.
-- **Gäste** werden nach Ablauf automatisch entfernt. Andere Handys mit Ablaufzeit bleiben gekoppelt, dürfen danach aber nichts mehr, bis du den Zugang am PC verlängerst.
-- Der Knopf **Notfall-Stopp** ersetzt „Alles pausieren“: Fernzugriff aus, Fernsteuerung beendet, Kopplung, Timer und geplantes Herunterfahren abgebrochen.
+**Testing status:** automated tests and a full protocol test against the built-in test server pass. It has **not yet been tested on real hardware**.
 
-## Ältere Versionen
+## Older versions
 
-Die 1.10.1 Alpha und die 1.13 Alpha hatten noch Dateiaustausch (Ordner freigeben), Medien- und Lautstärkesteuerung, Systemdiagnose und Werkzeuge. **Diese Funktionen sind entfernt.** Wer noch eine dieser Versionen nutzt, installiert einmal die aktuelle EXE und APK. Danach sind sie weg, und die Rechte „Dateifreigabe“, „Medien“, „System“ und „Werkzeuge“ werden beim ersten Start gelöscht.
+The 1.10.1 Alpha and the 1.13 Alpha still had file sharing, media and volume control, system diagnostics and tools. **These features have been removed.** If you still run one of these versions, install the current EXE and APK once by hand. The old rights "Dateifreigabe", "Medien", "System" and "Werkzeuge" are deleted on first start.
+
+Versions before 1.15 cannot update themselves, and the 1.13 Alpha app never offers updates for itself. Install the current APK once by hand. It installs over the old app because it has the same package name and signing key, so your pairing and settings are kept.
 
 ---
 
-## Was FernSperre kann
+## Features
 
-Die folgenden Funktionen und Anleitungen beschreiben den aktuellen Quellcode.
-
-| Funktion | Was passiert am PC |
+| Feature | What happens on the PC |
 |---|---|
-| **Sperren** | Der PC zeigt sofort den Sperrbildschirm (wie Windows-Taste + L). |
-| **Entsperren** | Echtes Entsperren über den Windows-Sperrbildschirm. Vorher fragt die App ein eigenes Entsperr-Passwort ab. |
-| **Neustart / Herunterfahren** | Der PC startet nach 30 Sekunden neu oder fährt herunter. Bis dahin lässt es sich in der App abbrechen. |
-| **PC starten** | Ist der PC aus, schickt die App ein Startsignal (Wake-on-LAN) ins WLAN und der PC geht an. Braucht ein LAN-Kabel am PC. |
-| **Programme öffnen** | Alles, was im Startmenü steht. Favoriten lassen sich mit einem Stern oben anheften. |
-| **Fenster steuern** | Offene Fenster nach vorne holen, minimieren, schließen oder direkt fernsteuern. |
-| **Fernsteuern** | Den Bildschirm des PCs auf dem Handy sehen und mit Fingern und Tastatur bedienen, ähnlich wie AnyDesk. Am PC zeigt ein Hinweis, welches Handy gerade steuert. |
-| **Timer** | Herunterfahren oder Energie sparen nach einer Zeit, sobald ein Download fertig ist (Netzwerk ruhig) oder sobald ein bestimmtes Programm beendet ist. |
-| **Rechte und Gäste** | Pro Handy festlegen, was es darf. Gastzugänge mit Ablaufzeit, z. B. für Familie. |
-| **Notfall-Stopp** | Ein Tipp in der App, im Taskleisten-Symbol oder in der Verwaltung: Fernzugriff aus, Fernsteuerung beendet, Timer weg. |
-| **Status sehen** | Gesperrt, entsperrt, niemand angemeldet, Fernzugriff pausiert oder nicht erreichbar. |
-| **App aktualisieren** | Wenn eine passende APK in der PC-Software eingebettet ist, lädt die App sie mit einem Tipp vom eigenen PC. |
+| **Lock** | The PC shows the lock screen immediately (like Windows key + L). |
+| **Unlock** | A real unlock through the Windows lock screen. Before that, the app asks for a separate unlock password. |
+| **Restart / shut down** | The PC restarts or shuts down after 30 seconds. Until then it can be cancelled in the app. |
+| **Start PC** | If the PC is off, the app sends a start signal (Wake-on-LAN) and the PC turns on. Requires a LAN cable on the PC. |
+| **Open programs** | Everything in the Start menu. Favorites can be pinned to the top with a star. |
+| **Control windows** | Bring open windows to the front, minimize them, close them or remote-control them directly. |
+| **Remote control** | See the PC screen on the phone and operate it with touch and keyboard, similar to AnyDesk. A banner on the PC shows which phone is in control. |
+| **Timer** | Shut down or sleep after a set time, once a download has finished (network quiet), or once a specific program has exited. |
+| **Rights and guests** | Set per phone what it may do. Guest access with an expiry date, e.g. for family. |
+| **Emergency stop** | One tap in the app, in the tray icon or in the management window: remote access off, remote control ended, timer gone. |
+| **Status** | Locked, unlocked, nobody logged in, remote access paused or unreachable. |
+| **Updates** | Update the PC program from GitHub and the app from the PC, both with one tap in the app. |
 
-Dazu kommt am PC eine Verwaltung: Handys und Gäste koppeln und entfernen, Rechte festlegen, Passwörter festlegen, Fernzugriff pausieren, eine laufende Fernsteuerung beenden und ein Protokoll aller Zugriffe ansehen.
+On the PC there is also a management window (**Verwaltung**): pair and remove phones and guests, set rights and passwords, pause remote access, end a running remote session and view a log of every access.
 
 ---
 
-## So sieht es aus
+## Screenshots
 
-Die Screenshots zeigen die reguläre Oberfläche vor der Alpha.
+The screenshots show the German interface. Some are from an earlier version and differ in details.
 
-### Handy
+### Phone
 
 <p>
-  <img src="docs/bilder/handy-programme.png" width="200" alt="Programme öffnen">
-  <img src="docs/bilder/handy-fenster.png" width="200" alt="Offene Fenster">
-  <img src="docs/bilder/handy-pin.png" width="200" alt="Entsperr-Passwort eingeben">
-  <img src="docs/bilder/handy-fernsteuern.png" width="200" alt="Fernsteuern starten">
-  <img src="docs/bilder/handy-frage.png" width="200" alt="Rückfrage vor dem Neustart">
+  <img src="docs/bilder/handy-programme.png" width="200" alt="Open programs">
+  <img src="docs/bilder/handy-fenster.png" width="200" alt="Open windows">
+  <img src="docs/bilder/handy-pin.png" width="200" alt="Enter the unlock password">
+  <img src="docs/bilder/handy-fernsteuern.png" width="200" alt="Start remote control">
+  <img src="docs/bilder/handy-frage.png" width="200" alt="Confirmation before restarting">
 </p>
 <p>
-  <img src="docs/bilder/handy-aus.png" width="200" alt="PC ist aus: PC starten">
-  <img src="docs/bilder/handy-koppeln.png" width="200" alt="Mit dem PC koppeln">
-  <img src="docs/bilder/handy-einstellungen.png" width="200" alt="Einstellungen">
+  <img src="docs/bilder/handy-aus.png" width="200" alt="PC is off: start PC">
+  <img src="docs/bilder/handy-koppeln.png" width="200" alt="Pair with the PC">
+  <img src="docs/bilder/handy-einstellungen.png" width="200" alt="Settings">
 </p>
 
-Die App ist schwarz gehalten. Rot erscheint nur, wenn es etwas bedeutet: der PC ist gesperrt, eine Aktion ist folgenreich (Herunterfahren, Entkoppeln) oder etwas ist schiefgegangen.
+The app is black. Red appears only when it means something: the PC is locked, an action has consequences (shutting down, unpairing), or something went wrong.
 
 ### PC
 
 <p>
-  <img src="docs/bilder/pc-verwaltung.png" width="440" alt="Verwaltung am PC">
-  <img src="docs/bilder/pc-koppeln.png" width="380" alt="Handy koppeln">
+  <img src="docs/bilder/pc-verwaltung.png" width="440" alt="Management window on the PC">
+  <img src="docs/bilder/pc-koppeln.png" width="380" alt="Pair a phone">
 </p>
 <p>
-  <img src="docs/bilder/pc-einrichten.png" width="440" alt="Installieren und aktualisieren">
-  <img src="docs/bilder/pc-rueckfrage.png" width="320" alt="Rückfrage vor dem Entfernen">
+  <img src="docs/bilder/pc-einrichten.png" width="440" alt="Install and update">
+  <img src="docs/bilder/pc-rueckfrage.png" width="320" alt="Confirmation before removal">
 </p>
 
 ---
 
-## Einrichten in 5 Schritten
+## Setup in 5 steps
 
-Die fertigen Dateien liegen unter [Downloads](#downloads). Wähle die Windows-EXE und die passende Android-APK für die gewünschte Version. Für die Alpha gibt es eine [eigene Anleitung](https://github.com/notnixxus/FernSperre/blob/v1.10.1-alpha/docs/alpha-1.10.1.md).
+The files are under [Downloads](#downloads).
 
-### 1. Am PC installieren
+### 1. Install on the PC
 
-1. `FernSperre.exe` starten und **Installieren** klicken. Windows fragt einmal nach Adminrechten.
-2. Danach öffnet sich die Verwaltung. Später findest du sie im Startmenü unter „FernSperre“ oder per Doppelklick auf das Schloss im Infobereich (unten rechts).
+1. Run `FernSperre.exe` and click **Installieren** (Install). Windows asks for administrator rights once.
+2. The management window opens. Later you find it in the Start menu under "FernSperre" or by double-clicking the lock icon in the notification area (bottom right).
 
-Installiert werden:
+What gets installed:
 
-- ein **Systemdienst** „FernSperre“, der mit Windows startet und nur verschlüsselte Befehle gekoppelter Handys annimmt,
-- ein **Anmeldebaustein** für den Sperrbildschirm (Credential Provider), nur für das Entsperren per Handy,
-- eine **Firewall-Regel** für Port 47811, nur für Heimnetz und Tailscale,
-- das **Schloss-Symbol** im Infobereich, das Hinweise zeigt, wenn das Handy etwas tut.
+- a **system service** "FernSperre" that starts with Windows and only accepts encrypted commands from paired phones,
+- a **sign-in component** for the lock screen (credential provider), used only for unlocking from the phone,
+- a **firewall rule** for port 47811, limited to the home network and Tailscale,
+- the **lock icon** in the notification area, which shows a notice whenever the phone does something.
 
-### 2. Die zwei Passwörter für das Entsperren
+### 2. The two passwords for unlocking
 
-Zum Entsperren per Handy braucht FernSperre zwei Dinge. Beides wird in der Verwaltung eingerichtet.
+To unlock from the phone, FernSperre needs two things. Both are set up in the management window.
 
-- **Windows-Passwort hinterlegen.** Windows braucht es, um sich zu entsperren. Bei einem Microsoft-Konto ist das das Passwort des Kontos, nicht die Windows-PIN. FernSperre prüft es sofort und speichert es verschlüsselt so, dass nur der Systemdienst es lesen kann. Es geht nie aufs Handy und nie ins Netz.
-- **Entsperr-Passwort festlegen.** Ein eigenes Passwort mit mindestens 6 Zeichen, das nicht das Windows-Passwort sein darf. Die App fragt es vor jedem Entsperren ab, geprüft wird es am PC. Gespeichert wird nur ein Prüfwert (PBKDF2), nicht das Passwort selbst.
+- **Store the Windows password.** Windows needs it to unlock. With a Microsoft account this is the account password, not the Windows PIN. FernSperre checks it immediately and stores it encrypted so that only the system service can read it. It never goes to the phone or over the network.
+- **Set an unlock password.** A separate password of at least 6 characters that must not be the Windows password. The app asks for it before every unlock, and it is checked on the PC. Only a hash (PBKDF2) is stored, not the password itself.
 
-Dann den Schalter **Entsperren per Handy → Erlaubt** einschalten.
+Then turn on the switch **Entsperren per Handy → Erlaubt** (unlock from phone → allowed).
 
-### 3. App aufs Handy
+### 3. Install the app on the phone
 
-1. `FernSperre.apk` aufs Handy bringen (Kabel, Cloud, Mail) und antippen.
-2. Android fragt, ob die Dateien-App Apps installieren darf. Erlauben und installieren. Play Protect warnt eventuell, weil die App nicht aus dem Play Store kommt.
-3. Das Handy braucht eine Bildschirmsperre (PIN oder Fingerabdruck). Ohne sie verweigert die App das Koppeln, weil sie ihre Schlüssel sonst nicht schützen kann.
+1. Copy the APK to the phone (cable, cloud, mail) and tap it.
+2. Android asks whether your files app may install apps. Allow it and install. Play Protect may warn you because the app is not from the Play Store.
+3. The phone needs a screen lock (PIN or fingerprint). Without it, the app refuses to pair because it cannot protect its keys otherwise.
 
-### 4. Handy koppeln
+### 4. Pair the phone
 
-1. Am PC in der Verwaltung **Handy koppeln** klicken. Es erscheinen die PC-Adresse und ein 16-stelliger Code.
-2. In der App Adresse und Code eintippen, **Koppeln** tippen und mit Fingerabdruck oder PIN bestätigen.
+1. In the management window on the PC, click **Handy koppeln** (pair phone). The PC address and a 16-character code appear.
+2. In the app, enter the address and the code, tap **Koppeln** (pair) and confirm with fingerprint or PIN.
 
-Der Code gilt einmal und 3 Minuten. Ein falscher Versuch beendet die Kopplung, dann am PC neu starten.
+The code is valid once and for 3 minutes. A wrong attempt ends the pairing. Start it again on the PC.
 
-### 5. Ausprobieren
+### 5. Try it out
 
-Am Handy **Sperren** tippen: der PC sperrt sich. Dann **Entsperren** tippen und das Entsperr-Passwort eingeben: der PC entsperrt sich.
+Tap **Sperren** (lock) on the phone: the PC locks. Then tap **Entsperren** (unlock) and enter the unlock password: the PC unlocks.
 
 ---
 
-## Bedienung
+## Usage
 
-### Die App
+### The app
 
-Unten gibt es vier Bereiche (was ein Handy nicht darf, wird ausgeblendet):
+There are four tabs at the bottom. Anything the phone is not allowed to do is hidden.
 
-- **PC** zeigt den Zustand als großes Schloss. Darunter liegt ein Hauptknopf, der immer das Passende anbietet: **Sperren**, wenn der PC entsperrt ist, und **Entsperren**, wenn er gesperrt ist. Ist der PC entsperrt und die Fernsteuerung am PC erlaubt, gibt es zusätzlich **Fernsteuern**. Darunter **Neustart** und **Herunterfahren**. Ist der PC aus, steht dort **PC starten**.
-- **Programme** listet alle Programme aus dem Startmenü, mit Suche und Favoriten.
-- **Fenster** hat oben **Bildschirm fernsteuern** (wie AnyDesk). Darunter stehen die offenen Fenster mit **Steuern**, **Nach vorne**, **Minimieren** und **Schließen**. **Steuern** holt das Fenster nach vorne und startet gleich die Fernsteuerung. Beim Schließen fragt das Programm am PC selbst nach, wenn etwas ungespeichert ist.
-- **Optionen** enthält die PC-Profile, die PC-Adressen, ob **PC starten** bereit ist, wo die Schlüssel liegen, die Rechte dieses Handys, die gekoppelten Geräte, den **Notfall-Stopp**, die App-Version und **Entkoppeln**.
+- **PC** shows the state as a large lock. Below it is a main button that always offers the right action: **Sperren** (lock) when the PC is unlocked and **Entsperren** (unlock) when it is locked. If the PC is unlocked and remote control is allowed on the PC, there is also **Fernsteuern** (remote control). Below that are **Neustart** (restart), **Aus** (shut down) and **Timer**. If the PC is off, it shows **PC starten** (start PC). Update notices for the PC and the app also appear on this tab.
+- **Programme** (programs) lists all programs from the Start menu, with search and favorites.
+- **Fenster** (windows) has **Bildschirm fernsteuern** (remote-control the screen) at the top. Below are the open windows with **Steuern** (control), bring to front, minimize and close. **Steuern** brings the window to the front and starts remote control right away. When closing, the program on the PC asks itself if anything is unsaved.
+- **Optionen** (options) contains the PC profiles, the PC addresses, whether **PC starten** is ready, where the keys are stored, the rights of this phone, the paired devices, the **emergency stop**, the **PC program** section with version and update button, the app version and **Entkoppeln** (unpair).
 
-Die App fragt beim Öffnen nach Fingerabdruck oder PIN, und spätestens alle 2 Minuten wieder.
+The app asks for fingerprint or PIN when opened, and again at least every 2 minutes.
 
-### Fernsteuern
+### Remote control
 
-1. Am PC in der Verwaltung **Fernsteuerung** erlauben (einmalig). Dafür muss ein Entsperr-Passwort festgelegt sein.
-2. In der App bei entsperrtem PC **Fernsteuern** tippen und das Entsperr-Passwort eingeben.
-3. Die App zeigt den Bildschirm des PCs. Am PC erscheint oben ein roter Hinweis „„Handyname“ steuert diesen PC“ mit **Beenden**. Der Hinweis ist nur am PC zu sehen, nicht im Bild auf dem Handy.
+1. Allow **Fernsteuerung** (remote control) once in the management window on the PC. An unlock password must be set for this.
+2. In the app, with the PC unlocked, tap **Fernsteuern** and enter the unlock password.
+3. The app shows the PC screen. On the PC, a red banner appears at the top: "'phone name' is controlling this PC" with **Beenden** (end). The banner is only visible on the PC, not in the picture on the phone.
 
-| Geste | Wirkung am PC |
+| Gesture | Effect on the PC |
 |---|---|
-| Tippen | Linksklick an dieser Stelle (zweimal schnell tippen = Doppelklick) |
-| Lange drücken | Rechtsklick |
-| Lange drücken und dann ziehen | Linke Maustaste gedrückt halten und ziehen (Fenster verschieben, Text markieren) |
-| Mit einem Finger wischen | Scrollen (hoch/runter oder seitlich) |
-| Zwei Finger | Bild vergrößern und verschieben, so wie bei Fotos |
+| Tap | Left click at this spot (tap twice quickly = double click) |
+| Long press | Right click |
+| Long press, then drag | Hold the left mouse button and drag (move windows, select text) |
+| Swipe with one finger | Scroll (up/down or sideways) |
+| Two fingers | Zoom and pan the picture, like in a photo viewer |
 
-Oben in der Leiste:
+In the top bar:
 
-- **Beenden** beendet die Sitzung. Auch zweimal **Zurück** beendet sie.
-- **Tastatur** öffnet die Handy-Tastatur. Getippter Text kommt am PC an, auch Umlaute. Die Tastatur lernt dabei nichts und macht keine Vorschläge, weil man so auch Passwörter tippt.
-- **Tasten** zeigt eine Leiste mit **Strg**, **Alt**, **Shift**, **Win** (gelten für die nächste Taste, den nächsten Klick oder Buchstaben, z. B. **Strg** und dann **c** = Kopieren), **Esc**, **Tab**, **Start**, Pfeilen, **⌫**, **Entf**, **Enter**, **Pos1**, **Ende**, **Bild ↑/↓**, **Einfg**, **Druck** und **F1** bis **F12**.
-- **Bildschirm 1/2** wechselt bei mehreren Monitoren den gezeigten Bildschirm.
-- **Bild: Schnell / Normal / Scharf** stellt die Bildqualität ein. **Schnell** für langsames Netz oder unterwegs, **Scharf** zeigt den Bildschirm in voller Auflösung.
+- **Beenden** ends the session. Pressing **Back** twice also ends it.
+- **Tastatur** opens the phone keyboard. Typed text arrives on the PC, including umlauts. The keyboard learns nothing and makes no suggestions, because you may type passwords this way.
+- **Tasten** shows a bar with **Strg** (Ctrl), **Alt**, **Shift**, **Win** (they apply to the next key, click or letter, e.g. **Strg** then **c** = copy), **Esc**, **Tab**, **Start**, arrows, **⌫**, **Entf** (Delete), **Enter**, **Pos1** (Home), **Ende** (End), **Bild ↑/↓** (Page Up/Down), **Einfg** (Insert), **Druck** (Print Screen) and **F1** to **F12**.
+- **Bildschirm 1/2** switches the shown screen when there are several monitors.
+- **Bild: Schnell / Normal / Scharf** sets the picture quality. **Schnell** (fast) for slow networks or on the go, **Scharf** (sharp) shows the screen at full resolution.
 
-Eine Hardware-Tastatur am Handy geht auch, mit Strg-, Alt- und Windows-Taste.
+A hardware keyboard on the phone works too, including Ctrl, Alt and the Windows key.
 
-Die Sitzung endet von selbst, sobald die App nicht mehr im Vordergrund ist (Home-Taste, Bildschirm aus, Anruf), der PC gesperrt wird, die Fernsteuerung oder der Fernzugriff am PC ausgeschaltet wird, das Handy am PC entfernt wird oder 30 Sekunden lang keine Verbindung besteht. Am PC kann man jederzeit auf **Beenden** klicken. Gedrückte Tasten und Maustasten werden am Ende immer losgelassen.
+The session ends by itself as soon as the app is no longer in the foreground (home button, screen off, phone call), the PC is locked, remote control or remote access is turned off on the PC, the phone is removed on the PC, there is no connection for 30 seconds, or there has been no input for 10 minutes. On the PC you can click **Beenden** at any time. Pressed keys and mouse buttons are always released at the end.
 
-Was nicht geht (Absicht, aus Sicherheitsgründen): Fenster von Programmen, die **mit Adminrechten** laufen, lassen sich ansehen, aber nicht bedienen. **Abfragen der Benutzerkontensteuerung** („Möchten Sie zulassen, dass …“), **Strg+Alt+Entf** und der **Sperrbildschirm** gehen nur direkt am PC. Dafür bräuchte die Fernsteuerung SYSTEM-Rechte im Bildschirm des Benutzers, und genau das soll sie nicht haben. Ist am PC so eine Abfrage offen, sagt die App das.
+What does not work (on purpose, for security): windows of programs running **with administrator rights** can be seen but not operated. **User Account Control prompts**, **Ctrl+Alt+Del** and the **lock screen** only work directly on the PC. Remote control would need SYSTEM rights in the user's desktop for that, and that is exactly what it should not have. If such a prompt is open on the PC, the app says so.
 
-### Neustart und Herunterfahren
+### Restart and shut down
 
-1. **Neustart** oder **Herunterfahren** tippen. Die App fragt nach, bevor etwas passiert.
-2. Der PC kündigt es an und wartet 30 Sekunden. Die App zeigt einen Countdown mit **Abbrechen**.
-3. Danach schließt Windows offene Programme. Ungespeichertes geht dabei verloren.
+1. Tap **Neustart** (restart) or **Aus** (shut down). The app asks before anything happens.
+2. The PC announces it and waits 30 seconds. The app shows a countdown with **Abbrechen** (cancel).
+3. Then Windows closes open programs. Unsaved work is lost.
 
-Nach einem Neustart muss sich jemand einmal am PC anmelden. Erst dann geht Entsperren per Handy wieder, weil es eine angemeldete, gesperrte Sitzung braucht. Sperren, Programme und der Status gehen erst wieder, wenn jemand angemeldet ist.
+After a restart, someone has to sign in on the PC once. Only then does unlocking from the phone work again, because it needs a signed-in, locked session. Locking, programs and the status also only work again once someone is signed in.
 
-### PC starten
+### Start PC
 
-Ist der PC aus, zeigt die App **Keine Verbindung** und den Knopf **PC starten**. Ein Tipp schickt das Startsignal ins WLAN, ein „Magic Packet“ (Wake-on-LAN). Die Netzwerkkarte des ausgeschalteten PCs wartet genau darauf und schaltet ihn ein. Die App zeigt **Startet …** und verbindet sich von selbst, sobald Windows läuft. Meldet sich der PC nach gut 2 Minuten nicht, sagt die App das.
+If the PC is off, the app shows **Keine Verbindung** (no connection) and the button **PC starten** (start PC). A tap sends the start signal into the Wi-Fi: a "magic packet" (Wake-on-LAN). The network card of the switched-off PC waits for exactly that and turns it on. The app shows **Startet …** (starting) and connects by itself as soon as Windows is running. If the PC does not respond after about 2 minutes, the app says so.
 
-Was es dafür braucht:
+What it needs:
 
-- Der PC hängt per **LAN-Kabel** am Router. Über WLAN wacht fast kein PC auf.
-- Im **BIOS/UEFI** ist „Wake on LAN“ bzw. „Power On By PCI-E“ an und „ErP“/„EuP“ aus.
-- In Windows ist bei der Netzwerkkarte (*Geräte-Manager → Netzwerkadapter → Eigenschaften → Erweitert*) „Bei Magic Packet aufwecken“ an, bei manchen Karten zusätzlich „Wake-On-Lan herunterfahren“.
-- Die App hat den PC einmal erreicht, während er an war. Dabei merkt sie sich seine Netzwerkkarte.
-- Das Handy ist **im selben WLAN** wie der PC.
+- The PC is connected to the router with a **LAN cable**. Almost no PC wakes up over Wi-Fi.
+- In the **BIOS/UEFI**, "Wake on LAN" or "Power On By PCI-E" is on and "ErP"/"EuP" is off.
+- In Windows, on the network card (*Device Manager → Network adapters → Properties → Advanced*), "Wake on Magic Packet" is on, on some cards also "Shutdown Wake-On-Lan".
+- The app has reached the PC once while it was on. It remembers its network card then.
+- The phone is **on the same Wi-Fi** as the PC.
 
-Ob die App den PC starten kann, steht unter **Optionen → PC starten**: **Bereit** (mit der MAC-Adresse der LAN-Karte), **Noch nicht bereit** (die App hat den PC seit dem Update noch nicht erreicht) oder **Nicht möglich** (der PC hat keine LAN-Karte gemeldet).
+Whether the app can start the PC is shown under **Optionen → PC starten**: **Bereit** (ready, with the MAC address of the LAN card), **Noch nicht bereit** (not ready yet: the app has not reached the PC since the update) or **Nicht möglich** (not possible: the PC reported no LAN card).
 
-Testen ohne FernSperre: PC herunterfahren und in der Oberfläche des Routers „Computer starten“ wählen, bei einer FRITZ!Box unter *Heimnetz → Netzwerk → PC bearbeiten*. Geht der PC an, klappt es auch mit der App.
+To test without FernSperre: shut the PC down and choose "start computer" in your router's interface. On a FRITZ!Box this is under *Home Network → Network → edit PC*. If the PC turns on, it will work with the app too.
 
-**Von unterwegs** geht das so nicht: Ist der PC aus, läuft auch Tailscale nicht, und das Startsignal kommt nicht über das Internet. Dafür gibt es die App des Routers, bei einer FRITZ!Box die MyFRITZ!App (*Heimnetz → Gerät → Starten*). Sobald der PC läuft, übernimmt FernSperre über Tailscale.
+**On the go** this does not work: when the PC is off, Tailscale is not running either, and the start signal does not travel over the internet. Use your router's app for that, on a FRITZ!Box the MyFRITZ!App (*Home Network → device → Start*). As soon as the PC is running, FernSperre takes over via Tailscale.
 
-Nach dem Starten muss sich jemand einmal am PC anmelden, genau wie nach einem Neustart.
+After starting, someone has to sign in on the PC once, just like after a restart.
 
-### Die Verwaltung am PC
+### The management window on the PC
 
-- **Fernzugriff** (Schalter oben rechts): aus heißt, kein Handy kann gerade etwas tun. Praktisch, um kurz alles zu stoppen.
-- **Gekoppelte Handys**: koppeln, sehen, wann ein Handy zuletzt da war, und verlorene Handys **entfernen**. Ein entferntes Handy hat sofort keinen Zugriff mehr.
-- **Entsperren per Handy**: Windows-Passwort und Entsperr-Passwort verwalten und das Entsperren erlauben oder verbieten.
-- **Fernsteuerung (Bildschirm sehen und bedienen)**: erlauben oder verbieten. Ab Werk ist sie aus. Ausgeschaltet zeigt die App den Knopf **Fernsteuern** nicht, und eine laufende Sitzung endet sofort.
-- **Rechte…** (oder Doppelklick auf ein Handy): pro Handy einzeln, was es darf – Sperren, Entsperren, Ausschalten und Timer, Programme, Fenster, Fernsteuerung. Dazu, wie lange der Zugang gilt (1 Stunde, 1 Tag, 1 Woche, unbegrenzt) und ob er nach einer Zeit ohne Befehl pausiert (aus, 15 Minuten, 1 Stunde, 1 Tag). Ein Gast wird nach Ablauf automatisch entfernt; ein anderes Handy bleibt gekoppelt, darf aber nichts mehr, bis du den Zugang verlängerst. In der Liste steht dann „abgelaufen“. Die Spalte **Zuletzt verbunden** zeigt „jetzt“ mit Adresse, wenn ein Handy gerade da ist.
-- **Gast koppeln…**: wie Handy koppeln, nur vorher Rechte und Dauer wählen. Ab Werk darf ein Gast nur sperren. Gäste entsperren **nie** und brauchen zum Fernsteuern immer die Zustimmung von jemandem am PC.
-- **Jede Sitzung hier am PC bestätigen**: vor jeder Fernsteuerung erscheint am PC die Frage „Erlauben / Ablehnen“. Ohne Antwort in 20 Sekunden heißt es nein, Enter und Esc ebenfalls.
-- **Gerade steuert …** mit **Beenden**: eine laufende Fernsteuerung sofort beenden.
-- **Notfall-Stopp** (unten): alles auf einmal aus. Wieder einschalten mit dem Schalter **Fernzugriff**.
-- **Protokoll**: jeder Zugriff, jede Abweisung, jede Kopplung, jede Rechteänderung.
+- **Fernzugriff** (remote access, switch at the top right): off means no phone can do anything right now.
+- **Alle pausieren** (pause all, top) and **Notfall-Stopp** (emergency stop, bottom) do the same thing: remote access off, a running remote session ended, timers and scheduled shutdowns cancelled. Turn it back on with the **Fernzugriff** switch.
+- **Gekoppelte Handys** (paired phones): pair, see when a phone was last connected, and **remove** lost phones. A removed phone loses access immediately.
+- **Entsperren per Handy** (unlock from phone): manage the Windows password and the unlock password, and allow or forbid unlocking.
+- **Fernsteuerung** (remote control): allow or forbid. It is off by default. When off, the app does not show the **Fernsteuern** button, and a running session ends immediately.
+- **Rechte…** (rights, or double-click a phone): per phone, what it may do: lock, unlock, power and timer, programs, windows, remote control. Also how long the access is valid (1 hour, 1 day, 1 week, unlimited) and whether it pauses after a time without commands (off, 15 minutes, 1 hour, 1 day). A guest is removed automatically when access expires. Another phone stays paired but can do nothing until you extend its access. The list then shows "abgelaufen" (expired). The column **Zuletzt verbunden** (last connected) shows "jetzt" (now) with the address while a phone is connected.
+- **Gast koppeln…** (pair guest): like pairing a phone, but you choose rights and duration first. By default a guest may only lock. Guests **never** unlock and always need consent from someone at the PC for remote control.
+- **Jede Sitzung hier am PC bestätigen** (confirm every session here on the PC): before every remote session, the PC asks "Erlauben / Ablehnen" (allow / deny). No answer within 20 seconds means no. Enter and Esc also mean no.
+- **Gerade steuert …** (currently controlling) with **Beenden**: end a running remote session immediately.
+- **Protokoll** (log): every access, every rejection, every pairing, every change of rights.
 
-Das **Taskleisten-Symbol** hat zusätzlich **Notfall: Fernzugriff sofort stoppen**. Das geht ohne Adminrechte und ohne Rückfrage – wer am PC sitzt, kann jederzeit alles abschalten. Einschalten geht nur über die Verwaltung.
+The **tray icon** also has **Notfall: Fernzugriff sofort stoppen** (emergency: stop remote access now). It works without administrator rights and without confirmation, so whoever sits at the PC can turn everything off at any time. Turning it back on only works in the management window.
 
 ### Timer
 
-- **Timer** (Knopf neben Neustart und Aus): Herunterfahren kündigt Windows 30 Sekunden vorher an, Energie sparen ebenso – abbrechen geht in der App. Der Timer lebt nur im Dienst: ein Neustart des PCs oder Dienstes vergisst ihn. Für „Programm zu“ zeigt die App die Programme deines Windows-Kontos zur Auswahl; beenden kann sie dort nichts.
+The **Timer** button sits next to restart and shut down. Windows announces a shutdown 30 seconds in advance, and sleep too. You can cancel in the app. The timer only lives in the service, so a restart of the PC or the service forgets it. For "program closed", the app lists the programs of your Windows account. It cannot end any of them.
 
-### Verbindung und Sitzungen
+### Connection and sessions
 
-- Oben in der App steht die **Antwortzeit** zum PC (z. B. „Verbunden · 23 ms“). Beim Fernsteuern steht oben Antwortzeit, Bilder pro Sekunde und Datenmenge.
-- Eine Fernsteuerung **endet von selbst nach 10 Minuten ohne Eingabe**, und sofort, wenn dem Handy das Recht entzogen wird.
-- Unter **Optionen** in der App: die Rechte dieses Handys, alle gekoppelten Geräte (wer gerade verbunden ist, wer steuert) und der **Notfall-Stopp**. Wird am PC ein Handy gekoppelt, das du nicht kennst, zeigt die App das beim nächsten Öffnen deutlich an.
-
----
-
-## Von unterwegs mit Tailscale
-
-FernSperre öffnet absichtlich nichts ins Internet. Für unterwegs nutzt es [Tailscale](https://tailscale.com), ein privates, verschlüsseltes Netz nur zwischen deinen eigenen Geräten (für Privatnutzer kostenlos).
-
-1. Tailscale am PC installieren und anmelden.
-2. Tailscale am Handy aus dem Play Store installieren und mit demselben Konto anmelden.
-3. In der FernSperre-Verwaltung steht dann zusätzlich eine Adresse `100.x.x.x`.
-4. In der App unter **Optionen → PC-Adresse über Tailscale** eintragen und speichern.
-
-Die App versucht zuerst die zuletzt funktionierende Adresse, dann die andere. Tipp: In der Tailscale-Verwaltung beim PC „Disable key expiry“ setzen, sonst muss man sich dort alle paar Monate neu anmelden.
+- The app shows the **response time** to the PC at the top (e.g. "Verbunden · 23 ms"). During remote control, the top bar shows response time, frames per second and data volume.
+- A remote session **ends by itself after 10 minutes without input**, and immediately if the phone loses the right.
+- Under **Optionen** in the app: the rights of this phone, all paired devices (who is connected, who is in control) and the **emergency stop**. If a phone you do not know is paired on the PC, the app shows it clearly the next time you open it.
 
 ---
 
-## Sicherheit
+## Updates from the app
 
-FernSperre kann einen PC entsperren. Deshalb ist jede Stufe so gebaut, dass ein Fehler an einer Stelle allein nicht reicht.
+From version 1.15 on, you update the PC program and the app directly from the phone, without downloading a new EXE. You have to install 1.15 or newer by hand once. Older versions cannot update themselves.
 
-### Verbindung
+**PC program**
 
-- **Koppeln:** Schlüsseltausch mit ECDH (P-256) plus 80-Bit-Einmalcode, der einmal und 3 Minuten gilt. Ein Fehlversuch beendet die Kopplung. Mitlesen oder Erraten reicht nicht.
-- **Jeder Befehl und jede Antwort** ist mit AES-256 verschlüsselt und mit HMAC-SHA256 signiert. Dazu kommen Zeitstempel (±60 Sekunden) und eine Einmal-Nummer, alte Befehle lassen sich also nicht wieder abspielen.
-- **Nur private Netze:** Der Dienst nimmt nur Verbindungen aus privaten Adressbereichen und aus Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) an. Die Firewall-Regel gilt ebenfalls nur dafür.
-- **Ausgesperrt:** Nach 5 Fehlversuchen in 10 Minuten ist eine Adresse 30 Minuten gesperrt. Nach 30 Fehlversuchen von überall ist 15 Minuten lang alles zu.
+1. When opened, the app asks the PC whether there is a newer release. The PC checks the latest release of `notnixxus/FernSperre` on GitHub, at most every 30 minutes. **Optionen → Nach Updates suchen** (check for updates) checks right away, at most once a minute.
+2. If there is one, a notice **"Neue Version … für den PC verfügbar"** (new version available for the PC) appears. Tap **PC aktualisieren** (update PC) and enter the unlock password.
+3. The PC service downloads `FernSperre.exe` and `SHA256SUMS.txt` from the release and checks both. The size must match, the SHA-256 must match, and the file must carry exactly the release's version. It never accepts an older or equal version.
+4. Then the new EXE installs itself: stop the service, replace the files, start the service. If something goes wrong, the previous EXE is restored automatically and the app shows the error. If Windows can only replace the file at the next restart, the app says so. The app is disconnected for about a minute and then reconnects by itself.
 
-### Entsperren
-
-- **Zwei Passwörter:** Das Handy kennt das Windows-Passwort nie. Es schickt nur das eigene Entsperr-Passwort, verschlüsselt.
-- **Schutz vor Raten:** Nach 3 falschen Entsperr-Passwörtern gibt es 5 Minuten Pause. Nach 6 werden Entsperren und Fernsteuern per Handy abgeschaltet, bis sie am PC wieder erlaubt werden. Beide teilen sich den Zähler, Raten über den anderen Weg geht also nicht.
-- **Schutz des Windows-Kontos:** Windows sperrt ein Konto nach 10 falschen Passwörtern. FernSperre lässt beim Hinterlegen darum nur 3 Versuche in 10 Minuten zu.
-- **Der Anmeldebaustein prüft selbst:** Er nimmt Aufträge nur vom echten FernSperre-Dienst (SYSTEM) an. Er greift nur ein, wenn seine Sitzung wirklich gesperrt ist und dem Konto gehört, für das das Passwort hinterlegt ist.
-- **Abgelehntes Passwort schaltet ab:** Lehnt Windows das hinterlegte Passwort beim Entsperren ab (etwa weil es geändert wurde), schaltet FernSperre das Entsperren per Handy sofort ab. So kann kein weiterer Versuch das Windows-Konto in die Kontosperre treiben. Die zweite Schreibweise eines Microsoft-Kontos (mit und ohne `MicrosoftAccount\`) probiert FernSperre nur so lange, bis eine einmal funktioniert hat.
-- **Nur der eigene Sperrbildschirm:** Jede Windows-Sitzung hat ihre eigene Leitung zum Anmeldebaustein. Der Dienst prüft, dass am anderen Ende das echte `LogonUI.exe` (SYSTEM) genau der gesperrten Sitzung sitzt, sonst sendet er nichts und warnt am PC.
-
-### PC
-
-- **Geheimnisse** liegen verschlüsselt (DPAPI als SYSTEM) in `C:\ProgramData\FernSperre`. Nur SYSTEM und Administratoren haben Zugriff auf den Ordner.
-- **Verwaltung** und alles, was Rechte ändert (koppeln, Passwörter, entfernen), geht nur mit Adminrechten.
-- **Prozesse prüfen einander:** Hintergrundprogramm, Verwaltung und Anmeldebaustein reden nur über Named Pipes und prüfen jeweils, dass am anderen Ende der echte Dienst sitzt.
-- **Programme öffnen** heißt nur: Einträge aus dem Startmenü. Beliebige Befehle sind nicht möglich.
-- **Fernsteuerung** ist ab Werk aus und braucht bei jedem Start Fingerabdruck oder PIN am Handy **und** das Entsperr-Passwort. Jede Sitzung bekommt eigene, frische Schlüssel (ECDH P-256), die zusätzlich an die Kopplung gebunden sind. Wer später die Schlüssel des Handys erbeutet, kann aufgezeichnete Sitzungen trotzdem nicht entschlüsseln. Jede Nachricht ist mit AES-256-CTR verschlüsselt und mit HMAC-SHA256 signiert, mit fortlaufender Nummer pro Richtung. Gefälschte, wiederholte oder vertauschte Nachrichten beenden die Sitzung sofort und zählen als Fehlversuch. Der Startschein für die Bildverbindung gilt einmal, 30 Sekunden, nur für dieses Handy und dieselbe Adresse. Es steuert immer nur ein Handy. Am PC zeigt ein Hinweis, welches Handy steuert, mit **Beenden**. Beginn und Ende stehen im Protokoll und erscheinen als Hinweis. Die Steuerung läuft mit den normalen Rechten des angemeldeten Benutzers, nie als SYSTEM. Der Dienst lässt nur Maus, Tasten, Text und Bildwünsche vom Handy durch und beendet die Sitzung, sobald der PC gesperrt, die Fernsteuerung oder der Fernzugriff ausgeschaltet oder das Handy entfernt wird.
-- **Protokoll:** Alles wird mitgeschrieben und ist in der Verwaltung zu sehen. Warnungen erscheinen zusätzlich als Hinweis am PC.
-- **PC starten** ist bewusst einfach: Das Startsignal ist ein normales Wake-on-LAN-Paket ohne Geheimnis. Jeder im selben Heimnetz könnte den PC damit einschalten, mehr aber nicht. Zugriff gibt es danach trotzdem nur mit Kopplung, und anmelden muss man sich am PC selbst. Die App sendet das Signal nur nach Fingerabdruck oder PIN und nur ins lokale Netz.
-
-### Handy
-
-- **Schlüssel im Hardware-Schlüsselspeicher** (wenn vorhanden im Sicherheitschip „StrongBox“). Sie lassen sich nicht auslesen und sind nur nach Fingerabdruck oder PIN bei entsperrtem Handy nutzbar.
-- **Keine Screenshots** der App (auch nicht vom ferngesteuerten Bildschirm), **keine Sicherung** in die Cloud.
-- **Fernsteuern endet**, sobald die App den Vordergrund verlässt. Niemand steuert unbemerkt im Hintergrund weiter.
-
-**Handy verloren?** Verwaltung → Handy auswählen → **Entfernen**. Ab sofort hat es keinen Zugriff mehr.
-
----
-
-## So funktioniert es intern
-
-```mermaid
-flowchart LR
-    subgraph Handy["Android-Handy"]
-        APP["FernSperre-App<br/>(WebView-Oberfläche + Java)<br/>Schlüssel im Keystore"]
-    end
-    subgraph PC["Windows-PC"]
-        SVC["Systemdienst<br/>FernSperre.exe /dienst<br/>(SYSTEM, Port 47811)"]
-        AGT["Hintergrundprogramm<br/>FernSperre.exe /agent<br/>(Sitzung des Benutzers)"]
-        CP["Anmeldebaustein<br/>FernSperreCP.dll<br/>(im Sperrbildschirm)"]
-        ADM["Verwaltung<br/>FernSperre.exe /verwaltung<br/>(mit Adminrechten)"]
-    end
-    APP -- "AES-256 + HMAC<br/>TCP 47811, Heimnetz/Tailscale" --> SVC
-    APP -. "Fernsteuern: eigene Verbindung<br/>AES-256-CTR + HMAC, Sitzungsschlüssel" .-> SVC
-    SVC -- "Pipe FernSperre.Agent" --> AGT
-    SVC -. "Pipe FernSperre.Remote.(zufällig)" .-> AGT
-    SVC -- "Pipe FernSperre.CP" --> CP
-    ADM -- "Pipe FernSperre.Admin" --> SVC
-```
-
-- **Systemdienst** (`pc/Service.cs`, `pc/Core.cs`): läuft als SYSTEM, hält die Geheimnisse, prüft jede Anfrage, sperrt den PC und fährt ihn herunter. Er startet das Hintergrundprogramm in der Sitzung des angemeldeten Benutzers.
-- **Hintergrundprogramm** (`pc/Agent.cs`): Schloss im Infobereich. Es führt nur aus, was der Dienst verlangt: Programme starten, Fenster auflisten, nach vorne holen, minimieren, schließen, Hinweise zeigen.
-- **Fernsteuerung** (`pc/Remote.cs`, `pc/RemoteSession.cs`, `pc/RemoteAgent.cs`): Die App fragt mit `remote-open` über die normale verschlüsselte Verbindung an (Entsperr-Passwort, neuer ECDH-Schlüssel). Der Dienst antwortet mit seinem Schlüssel und einem Einmal-Schein. Dann öffnet die App `GET /remote/<Gerät>/<Schein>` und muss mit der ersten Nachricht beweisen, dass sie die Sitzungsschlüssel hat. Der Dienst legt für jede Sitzung eine zufällig benannte Pipe an, die nur das echte Hintergrundprogramm des angemeldeten Benutzers öffnen darf, und reicht nur erlaubte Nachrichten durch. Das Hintergrundprogramm nimmt den Bildschirm auf, schickt nur geänderte 64×64-Kacheln als JPEG (höchstens etwa 16 Bilder pro Sekunde, höchstens 2 unterwegs) und führt Maus und Tasten mit `SendInput` aus.
-- **Anmeldebaustein** (`cp/FernSperreCP.cpp`): ein Credential Provider (V2), den Windows im Sperrbildschirm lädt. Beim Entsperren bekommt er vom Dienst Benutzer, SID und Passwort, prüft Sitzung und Konto und übergibt die Anmeldung an Windows. Diagnose steht in der Ereignisanzeige (siehe unten).
-- **Verwaltung und Einrichtung** (`pc/Admin.cs`, `pc/Setup.cs`): eine einzige EXE, die sich selbst installiert. Die DLL des Anmeldebausteins ist in der EXE eingebettet. Je nach Build kann die reguläre Handy-App ebenfalls enthalten sein.
-- **Rechte** (`pc/Access.cs`): eine Stelle entscheidet, was ein Handy darf. Der Dienst prüft vor jedem Befehl und noch einmal danach. Befehle an das Hintergrundprogramm tragen Gerät, Rechtestand und eine Frist; das Hintergrundprogramm führt sie nur aus, wenn der Dienst sie dann noch erlaubt. Jede Rechteänderung, jede Pause und der Notfall-Stopp machen alte Befehle ungültig.
-- **App** (`android/`): `MainActivity.java` stellt eine Brücke zur Oberfläche `assets/index.html` bereit. `RemoteActivity.java` ist der Bildschirm fürs Fernsteuern (Gesten, Tastatur), `RemoteChannel.java` die verschlüsselte Bildverbindung. `Proto.java` spricht das Protokoll, `KeyVault.java` verwaltet die Schlüssel im Android Keystore (pro PC-Profil), `Updater.java` installiert Updates vom PC und `Wake.java` baut und sendet das Startsignal. Welche Netzwerkkarte geweckt werden muss, meldet der Dienst bei jeder Statusabfrage (MAC, Adresse, Netzmaske der LAN-Karten).
-
----
-
-## Updates aus der App
-
-Ab Version 1.15 aktualisierst du PC-Programm und App direkt vom Handy aus, ohne eine neue EXE herunterzuladen. Einmal von Hand musst du 1.15 noch installieren, ältere Versionen können sich nicht selbst aktualisieren.
-
-**PC-Programm**
-
-1. Die App fragt beim Öffnen den PC, ob es ein neueres Release gibt. Der PC schaut dafür auf GitHub nach dem neuesten Release von `notnixxus/FernSperre` (höchstens alle 30 Minuten, unter **Optionen → Nach Updates suchen** sofort).
-2. Gibt es eins, erscheint oben **„Neue Version … für den PC verfügbar“**. Ein Tipp auf **PC aktualisieren**, dann das Entsperr-Passwort eingeben.
-3. Der PC-Dienst lädt `FernSperre.exe` und `SHA256SUMS.txt` aus dem Release und prüft beides. Die Größe muss stimmen, die SHA-256 muss passen, und die Datei muss genau die Version des Releases tragen. Ältere oder gleiche Versionen nimmt er nie.
-4. Danach installiert sich die neue EXE selbst: Dienst stoppen, Dateien ersetzen, Dienst starten. Geht dabei etwas schief, kommt automatisch die vorherige EXE zurück und die App zeigt den Fehler. Die App ist rund eine Minute getrennt und verbindet sich dann von selbst.
-
-Wer darf: nur gekoppelte Handys mit dem Recht **Entsperren** und nur mit dem Entsperr-Passwort. Gäste sehen nichts davon. Falsche Passwörter zählen zur gleichen Sperre wie beim Entsperren.
+Who may do this: only paired phones with the **Unlock** right, and only with the unlock password. Guests see nothing of it. Wrong passwords count towards the same lockout as for unlocking.
 
 **App**
 
-Jede `FernSperre.exe` bringt die passende App mit. Ist sie neuer als die App auf dem Handy, meldet die App „Neue App-Version … ist auf dem PC bereit“, ein Tipp auf **Jetzt aktualisieren** genügt. Nach einem PC-Update schaut die App sofort nach. Die normale App und die Alpha-App sind für Android zwei verschiedene Apps. Der PC bietet nur der Variante ein Update an, die er mitbringt.
+Every `FernSperre.exe` carries the matching app. If it is newer than the app on the phone, the app shows "Neue App-Version … ist auf dem PC bereit" (new app version is ready on the PC). One tap on **Jetzt aktualisieren** (update now) is enough. After a PC update, the app checks right away. For Android, the regular app and the Alpha app are two different apps. The PC only offers an update to the variant it carries. The current releases carry the Alpha app.
 
-- Die App lädt ihr Update nur vom gekoppelten PC. Version, Größe und Prüfsumme kommen verschlüsselt, der Download-Link gilt einmal und 10 Minuten.
-- Vor der Installation prüft die App Prüfsumme, Paketname, Version und Signatur. Android installiert ohnehin nur Updates mit demselben Schlüssel.
-- Beim ersten Mal fragt Android, ob FernSperre Apps installieren darf. Einschalten, zurück und nochmal tippen.
+- The app downloads its update only from the paired PC. Version, size and checksum arrive encrypted, and the download link is valid once and for 10 minutes.
+- Before installing, the app checks checksum, package name, version and signature. Android only installs updates signed with the same key anyway.
+- The first time, Android asks whether FernSperre may install apps. Turn it on, go back and tap again.
 
-**Ein Release veröffentlichen, damit die Updates ankommen**
+**Publishing a release so the updates arrive**
 
-- Tag `vX.Y.Z`, genau passend zur Version in `pc/Program.cs` (`AssemblyFileVersion`), zum Beispiel `v1.16.0`.
-- Dateien: `FernSperre.exe` und `SHA256SUMS.txt` (Zeile `<sha256>  FernSperre.exe`). Die APK steckt schon in der EXE.
-- Nicht als „Pre-release“ und nicht als Entwurf markieren. Der PC nimmt nur das Release, das GitHub als „Latest“ führt.
-- Der PC fragt GitHub ohne Anmeldung. Das klappt nur, solange dieses Repository öffentlich ist. Wird es privat, findet der PC keine Updates mehr.
+- Tag `vX.Y.Z`, matching the version in `pc/Program.cs` (`AssemblyFileVersion`) exactly, e.g. `v1.16.0`.
+- Files: `FernSperre.exe` and `SHA256SUMS.txt` (line `<sha256>  FernSperre.exe`). The app is already inside the EXE. Also attach the APK so new users can install the app the first time.
+- Do not mark it as "pre-release" or draft. The PC only takes the release GitHub lists as "Latest".
+- The PC asks GitHub without signing in. This only works while this repository is public. If it becomes private, the PC no longer finds updates.
 
-**Ehrlich zur Sicherheit:** Der PC vertraut dem, was im GitHub-Release liegt: HTTPS, nur dieses eine Repository, nur die GitHub-Downloadserver, Prüfsumme und Version. Die Prüfsumme schützt vor kaputten Downloads, aber nicht vor jemandem, der dein GitHub-Konto übernimmt. Der könnte ein Release hochladen, das als SYSTEM läuft. Schütze das GitHub-Konto deshalb mit Zwei-Faktor-Anmeldung. Eine eigene Signatur der Releases, die nur dein Schlüssel erzeugen kann, wäre der nächste Schritt.
-
----
-
-## Wenn etwas nicht geht
-
-| Meldung | Lösung |
-|---|---|
-| **PC nicht erreichbar** | Gleiches WLAN? Stimmt die Adresse in der App mit der in der Verwaltung? Unterwegs: Läuft Tailscale auf beiden Geräten? Ab Android 17 muss die App „Geräte in der Nähe / lokales Netzwerk“ dürfen. |
-| **Uhrzeit weicht ab** | Auf Handy und PC „Uhrzeit automatisch einstellen“ einschalten. |
-| **Windows-Passwort wird abgelehnt (Fehler 1326)**, obwohl es stimmt | Wer sich nur mit PIN anmeldet, dessen aktuelles Microsoft-Passwort kennt Windows oft nicht. Unter *Einstellungen → Konten → Anmeldeoptionen* „Für mehr Sicherheit nur Windows Hello-Anmeldung … zulassen“ ausschalten. Dann Windows-Taste + L, unter „Anmeldeoptionen“ das Schlüssel-Symbol wählen und einmal mit dem Microsoft-Passwort entsperren. Danach das Passwort in der Verwaltung neu hinterlegen. |
-| **Konto vorübergehend gesperrt (Fehler 1909)** | 10 Minuten warten, dann nochmal. |
-| **Windows hat das Passwort abgelehnt … Entsperren per Handy ist jetzt abgeschaltet** | Windows-Passwort geändert? In der Verwaltung neu hinterlegen und den Schalter **Entsperren per Handy** wieder einschalten. Das Abschalten schützt dein Konto vor der Windows-Kontosperre. |
-| **Anmeldung abgeschickt, der PC meldet sich aber noch als gesperrt** | Ein paar Sekunden warten und den Status ansehen, manchmal braucht Windows länger. Bleibt er gesperrt: PC einmal neu starten und in der Ereignisanzeige nachsehen (unten). |
-| **Falsches Entsperr-Passwort / Pause / abgeschaltet** | Pause abwarten. Vergessen? In der Verwaltung neu festlegen und „Entsperren per Handy“ und „Fernsteuerung“ wieder erlauben. |
-| **Entsperren tut nichts** | PC einmal neu starten. Den „nur Windows Hello“-Schalter (siehe oben) ausschalten. In der Ereignisanzeige nachsehen (unten). |
-| **PC starten tut nichts** | Hängt der PC am LAN-Kabel? Ist das Handy im selben WLAN? Klappt „Computer starten“ in der Router-Oberfläche? Wenn nicht: BIOS-Einstellung und Netzwerkkarte prüfen (siehe [PC starten](#pc-starten)). Bei manchen PCs hilft es, den Windows-Schnellstart auszuschalten (*Systemsteuerung → Energieoptionen → Auswählen, was beim Drücken von Netzschaltern geschehen soll → Schnellstart aktivieren*). |
-| **Fenster lässt sich nicht schließen** | Das Fenster läuft mit Adminrechten. Windows lässt ein normales Programm nicht an solche Fenster heran. |
-| **Kein Knopf „Fernsteuern“** | Der PC muss entsperrt sein. In der Verwaltung **Fernsteuerung** erlauben und ein Entsperr-Passwort festlegen. |
-| **Fernsteuern: „Das Hintergrundprogramm am PC …“** | Das Schloss-Symbol im Infobereich fehlt. Einmal ab- und wieder anmelden oder den PC neu starten. |
-| **Fernsteuern: Klicks kommen in einem Fenster nicht an** | Das Programm läuft mit Adminrechten. Windows lässt die Fernsteuerung (normale Rechte) nicht daran. Das Programm ohne Adminrechte starten. |
-| **Fernsteuern: „Windows-Sicherheitsabfrage offen“** | Eine Abfrage der Benutzerkontensteuerung ist offen. Die lässt sich nur direkt am PC bestätigen. |
-| **Fernsteuern ruckelt** | Oben **Bild: Schnell** wählen. Unterwegs über Tailscale ist das Netz oft langsamer als zu Hause. |
-| **Fernsteuern bricht ab, wenn ich kurz die App wechsle** | Das ist Absicht: Die Sitzung endet, sobald die App nicht mehr im Vordergrund ist. |
-| **Zugriff verweigert** | Das Handy wurde am PC entfernt. In der App entkoppeln und neu koppeln. |
-
-**Ereignisanzeige:** *Windows-Protokolle → Anwendung*, Quelle **FernSperre**. Dort schreibt der Anmeldebaustein mit:
-
-| ID | Bedeutung |
-|---|---|
-| 1 | Anmeldebaustein im Sperrbildschirm bereit (mit Szenario) |
-| 2 | Leitung zum Dienst konnte nicht angelegt oder geöffnet werden |
-| 3 | Entsperr-Auftrag erhalten oder abgelehnt (mit Grund) |
-| 4 | Anmeldung an Windows übergeben |
-| 5 | Ergebnis der Anmeldung (0x0 = erfolgreich) |
+**Security, honestly:** the PC trusts what is in the GitHub release: HTTPS, only this one repository, only GitHub's download servers, checksum and version. The checksum protects against broken downloads, but not against someone who takes over your GitHub account. That person could upload a release that runs as SYSTEM. Protect the GitHub account with two-factor authentication. A separate release signature that only your key can produce would be the next step.
 
 ---
 
-## Selbst bauen
+## On the go with Tailscale
 
-### Was du brauchst
+FernSperre deliberately opens nothing to the internet. For on the go it uses [Tailscale](https://tailscale.com), a private, encrypted network between your own devices only (free for personal use).
 
-| Werkzeug | Wofür | Standardpfad im Build-Skript | Umgebungsvariable |
+1. Install Tailscale on the PC and sign in.
+2. Install Tailscale on the phone from the Play Store and sign in with the same account.
+3. The FernSperre management window then also shows an address `100.x.x.x`.
+4. In the app, enter it under **Optionen → PC-Adresse über Tailscale** (PC address via Tailscale) and save.
+
+The app first tries the address that worked last, then the other one. Tip: in the Tailscale admin console, set "Disable key expiry" for the PC, otherwise you have to sign in again every few months.
+
+---
+
+## Security
+
+FernSperre can unlock a PC. That is why every layer is built so that a single mistake in one place is not enough.
+
+### Connection
+
+- **Pairing:** key exchange with ECDH (P-256) plus an 80-bit one-time code that is valid once and for 3 minutes. One failed attempt ends the pairing. Eavesdropping or guessing is not enough.
+- **Every command and every response** is encrypted with AES-256 and signed with HMAC-SHA256. On top come a timestamp (±60 seconds) and a nonce, so old commands cannot be replayed.
+- **Private networks only:** the service only accepts connections from private address ranges and from Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48). The firewall rule is limited the same way.
+- **Lockout:** after 5 failed attempts within 10 minutes, an address is blocked for 30 minutes. After 30 failed attempts from anywhere, everything is closed for 15 minutes.
+
+### Unlocking
+
+- **Two passwords:** the phone never knows the Windows password. It only sends its own unlock password, encrypted.
+- **Protection against guessing:** after 3 wrong unlock passwords there is a 5-minute pause. After 6, unlocking and remote control from the phone are turned off until they are allowed again on the PC. Both share the counter, so guessing via the other path does not work. The PC update shares it too.
+- **Protection of the Windows account:** Windows locks an account after 10 wrong passwords. That is why FernSperre only allows 3 attempts within 10 minutes when storing the password.
+- **The sign-in component checks for itself:** it only accepts requests from the real FernSperre service (SYSTEM). It only acts if its session is really locked and belongs to the account whose password is stored.
+- **A rejected password turns unlocking off:** if Windows rejects the stored password during an unlock (e.g. because it was changed), FernSperre turns unlocking from the phone off immediately. That way no further attempt can drive the Windows account into lockout. FernSperre tries the second spelling of a Microsoft account (with and without `MicrosoftAccount\`) only until one has worked once.
+- **Only its own lock screen:** every Windows session has its own channel to the sign-in component. The service checks that the real `LogonUI.exe` (SYSTEM) of exactly the locked session is at the other end. Otherwise it sends nothing and warns on the PC.
+
+### PC
+
+- **Secrets** are stored encrypted (DPAPI as SYSTEM) in `C:\ProgramData\FernSperre`. Only SYSTEM and administrators can access the folder.
+- **The management window** and everything that changes rights (pairing, passwords, removal) requires administrator rights.
+- **Processes check each other:** the background program, the management window and the sign-in component only talk through named pipes, and each checks that the real service is at the other end.
+- **Open programs** only means entries from the Start menu. Arbitrary commands are not possible.
+- **Remote control** is off by default and needs fingerprint or PIN on the phone **and** the unlock password at every start. Every session gets its own fresh keys (ECDH P-256), which are also bound to the pairing. Someone who later steals the phone's keys still cannot decrypt recorded sessions. Every message is encrypted with AES-256-CTR and signed with HMAC-SHA256, with a running number per direction. Forged, repeated or reordered messages end the session immediately and count as a failed attempt. The ticket for the picture connection is valid once, for 30 seconds, only for this phone and the same address. Only one phone is in control at a time. A banner on the PC shows which one, with **Beenden**. Start and end are logged and shown as a notice. Control runs with the normal rights of the signed-in user, never as SYSTEM. The service only passes through mouse, keys, text and picture requests from the phone, and ends the session as soon as the PC is locked, remote control or remote access is turned off, or the phone is removed.
+- **Updates** only come from the latest release of this repository, are checked for size, SHA-256 and version, and never go backwards (see [Updates from the app](#updates-from-the-app)).
+- **Log:** everything is logged and visible in the management window. Warnings also appear as a notice on the PC.
+- **Start PC** is deliberately simple: the start signal is a normal Wake-on-LAN packet without a secret. Anyone on the same home network could turn the PC on with it, but nothing more. Access still requires a pairing, and signing in happens on the PC itself. The app only sends the signal after fingerprint or PIN and only into the local network.
+
+### Phone
+
+- **Keys in the hardware keystore** (in the "StrongBox" security chip if available). They cannot be read out and can only be used after fingerprint or PIN on an unlocked phone.
+- **No screenshots** of the app (including the remote-controlled screen), **no cloud backup**.
+- **Remote control ends** as soon as the app leaves the foreground. Nobody keeps controlling unnoticed in the background.
+
+**Lost your phone?** Management window → select the phone → **Entfernen** (remove). From then on it has no access.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Phone["Android phone"]
+        APP["FernSperre app<br/>(WebView UI + Java)<br/>keys in Keystore"]
+    end
+    subgraph PC["Windows PC"]
+        SVC["System service<br/>FernSperre.exe /dienst<br/>(SYSTEM, port 47811)"]
+        AGT["Background program<br/>FernSperre.exe /agent<br/>(user session)"]
+        CP["Sign-in component<br/>FernSperreCP.dll<br/>(lock screen)"]
+        ADM["Management window<br/>FernSperre.exe /verwaltung<br/>(administrator)"]
+    end
+    GH["GitHub release<br/>(updates)"]
+    APP -- "AES-256 + HMAC<br/>TCP 47811, home network/Tailscale" --> SVC
+    APP -. "Remote control: own connection<br/>AES-256-CTR + HMAC, session keys" .-> SVC
+    SVC -- "pipe FernSperre.Agent" --> AGT
+    SVC -. "pipe FernSperre.Remote.(random)" .-> AGT
+    SVC -- "pipe FernSperre.CP" --> CP
+    ADM -- "pipe FernSperre.Admin" --> SVC
+    SVC -. "HTTPS, only on request" .-> GH
+```
+
+- **System service** (`pc/Service.cs`, `pc/Core.cs`): runs as SYSTEM, holds the secrets, checks every request, locks the PC and shuts it down. It starts the background program in the signed-in user's session.
+- **Background program** (`pc/Agent.cs`): the lock in the notification area. It only does what the service asks: start programs, list windows, bring them to the front, minimize, close, show notices.
+- **Remote control** (`pc/Remote.cs`, `pc/RemoteSession.cs`, `pc/RemoteAgent.cs`): the app asks with `remote-open` over the normal encrypted connection (unlock password, new ECDH key). The service replies with its key and a one-time ticket. Then the app opens `GET /remote/<device>/<ticket>` and must prove with its first message that it has the session keys. For every session, the service creates a randomly named pipe that only the real background program of the signed-in user may open, and passes through only allowed messages. The background program captures the screen, sends only changed 64×64 tiles as JPEG (at most about 16 frames per second, at most 2 in flight) and performs mouse and keys with `SendInput`.
+- **Sign-in component** (`cp/FernSperreCP.cpp`): a credential provider (V2) that Windows loads in the lock screen. When unlocking, it receives user, SID and password from the service, checks session and account and hands the sign-in to Windows. Diagnostics go to the Event Viewer (see below).
+- **Management and setup** (`pc/Admin.cs`, `pc/Setup.cs`): a single EXE that installs itself. The DLL of the sign-in component and the phone app are embedded in the EXE.
+- **Self-update** (`pc/SelfUpdate.cs`): asks GitHub for the latest release, downloads and checks it, and starts the new EXE with `/update-installieren`, which replaces the installation and restores the old EXE if anything fails.
+- **Rights** (`pc/Access.cs`): one place decides what a phone may do. The service checks before every command and again afterwards. Commands to the background program carry the device, the rights version and a deadline, and the background program only executes them if the service still allows them. Every change of rights, every pause and the emergency stop invalidate old commands.
+- **App** (`android/`): `MainActivity.java` provides a bridge to the UI `assets/index.html`. `RemoteActivity.java` is the remote-control screen (gestures, keyboard), `RemoteChannel.java` the encrypted picture connection. `Proto.java` speaks the protocol, `KeyVault.java` manages the keys in the Android Keystore (per PC profile), `Updater.java` installs app updates from the PC and `Wake.java` builds and sends the start signal. The service reports which network card to wake with every status request (MAC, address, netmask of the LAN cards).
+
+---
+
+## Troubleshooting
+
+| Message | Solution |
+|---|---|
+| **PC nicht erreichbar** (PC unreachable) | Same Wi-Fi? Does the address in the app match the one in the management window? On the go: is Tailscale running on both devices? From Android 17 on, the app needs the "nearby devices / local network" permission. |
+| **Uhrzeit weicht ab** (clock differs) | Turn on "set time automatically" on both phone and PC. |
+| **Windows password rejected (error 1326)** although it is correct | If you only sign in with a PIN, Windows often does not know your current Microsoft password. Under *Settings → Accounts → Sign-in options*, turn off "For improved security, only allow Windows Hello sign-in …". Then press Windows key + L, choose the key icon under "Sign-in options" and unlock once with the Microsoft password. Then store the password again in the management window. |
+| **Account temporarily locked (error 1909)** | Wait 10 minutes and try again. |
+| **Windows rejected the password … unlocking from the phone is now off** | Did you change your Windows password? Store it again in the management window and turn **Entsperren per Handy** back on. Turning it off protects your account from the Windows account lockout. |
+| **Sign-in sent, but the PC still reports locked** | Wait a few seconds and look at the status. Sometimes Windows takes longer. If it stays locked: restart the PC once and check the Event Viewer (below). |
+| **Wrong unlock password / pause / turned off** | Wait for the pause to end. Forgotten? Set a new one in the management window and allow "Entsperren per Handy" and "Fernsteuerung" again. |
+| **Unlock does nothing** | Restart the PC once. Turn off the "only Windows Hello" switch (see above). Check the Event Viewer (below). |
+| **Start PC does nothing** | Is the PC on a LAN cable? Is the phone on the same Wi-Fi? Does "start computer" in the router interface work? If not, check the BIOS setting and the network card (see [Start PC](#start-pc)). On some PCs it helps to turn off Windows Fast Startup (*Control Panel → Power Options → Choose what the power buttons do → Turn on fast startup*). |
+| **A window cannot be closed** | The window runs with administrator rights. Windows does not let a normal program touch such windows. |
+| **No "Fernsteuern" button** | The PC must be unlocked. Allow **Fernsteuerung** in the management window and set an unlock password. |
+| **Remote control: "Das Hintergrundprogramm am PC …"** (background program) | The lock icon in the notification area is missing. Sign out and back in once, or restart the PC. |
+| **Remote control: clicks do not reach a window** | The program runs with administrator rights. Windows does not let remote control (normal rights) touch it. Start the program without administrator rights. |
+| **Remote control: "Windows-Sicherheitsabfrage offen"** (security prompt open) | A User Account Control prompt is open. It can only be confirmed directly on the PC. |
+| **Remote control is choppy** | Choose **Bild: Schnell** at the top. On the go via Tailscale, the network is often slower than at home. |
+| **Remote control ends when I briefly switch apps** | That is intentional: the session ends as soon as the app is no longer in the foreground. |
+| **Zugriff verweigert** (access denied) | The phone was removed on the PC. Unpair in the app and pair again. |
+| **No PC update offered** | The PC program must be 1.15 or newer. The release must be the "Latest" release, not a pre-release, with `FernSperre.exe` and `SHA256SUMS.txt`, and its tag must be higher than the installed version. The repository must be public. |
+| **App update not offered** | The app must be 1.15 or newer (the 1.13 Alpha never offers updates for itself: install the APK once by hand). The PC only offers its own app variant (regular or Alpha). |
+
+**Event Viewer:** *Windows Logs → Application*, source **FernSperre**. The sign-in component writes:
+
+| ID | Meaning |
+|---|---|
+| 1 | Sign-in component ready in the lock screen (with scenario) |
+| 2 | Channel to the service could not be created or opened |
+| 3 | Unlock request received or rejected (with reason) |
+| 4 | Sign-in handed to Windows |
+| 5 | Result of the sign-in (0x0 = success) |
+
+The service log is in `C:\ProgramData\FernSperre\protokoll.txt` (administrators only) and in the management window under **Protokoll**.
+
+---
+
+## Building it yourself
+
+### Requirements
+
+| Tool | Used for | Default path in the build script | Environment variable |
 |---|---|---|---|
-| Windows 10/11 x64 mit PowerShell 5.1 | alles | – | – |
-| clang für mingw (x86_64-w64-mingw32), z. B. aus [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) oder Windhawk | Anmeldebaustein (DLL) | `C:\Program Files\Windhawk\Compiler\bin\clang++.exe` | `FS_CLANG` |
-| C#-Compiler `csc.exe` (Roslyn, z. B. aus Visual Studio 2022 oder den Build Tools) | PC-Programm | `…\Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe` | `FS_CSC` |
-| .NET Framework 4.7.1 Targeting Pack (Referenzassemblys) | PC-Programm | `C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1` | `FS_NETFX_REF` |
-| JDK 21 | App | `%USERPROFILE%\dev\jdk21` | `FS_JDK` |
-| Android SDK mit Platform 37 und Build-Tools | App | `%USERPROFILE%\dev\android-sdk` | `FS_ANDROID_SDK` |
-| Node.js | prüft das App-Skript vor dem Bauen auf Syntaxfehler | `%USERPROFILE%\dev\node\node.exe` | `FS_NODE` |
+| Windows 10/11 x64 with PowerShell 5.1 | everything | – | – |
+| clang for mingw (x86_64-w64-mingw32), e.g. from [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) or Windhawk | sign-in component (DLL) | `C:\Program Files\Windhawk\Compiler\bin\clang++.exe` | `FS_CLANG` |
+| C# compiler `csc.exe` (Roslyn, e.g. from Visual Studio 2022 or the Build Tools) | PC program | `…\Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe` | `FS_CSC` |
+| .NET Framework 4.7.1 Targeting Pack (reference assemblies) | PC program | `C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1` | `FS_NETFX_REF` |
+| JDK 21 | app | `%USERPROFILE%\dev\jdk21` | `FS_JDK` |
+| Android SDK with platform 37 and build tools | app | `%USERPROFILE%\dev\android-sdk` | `FS_ANDROID_SDK` |
+| Node.js | checks the app script for syntax errors before building | `%USERPROFILE%\dev\node\node.exe` | `FS_NODE` |
 
-Gradle lädt sich beim ersten Bauen selbst (Gradle-Wrapper).
+Gradle downloads itself on the first build (Gradle wrapper).
 
-### Android-App signieren
+### Signing the Android app
 
-Die App wird mit einem eigenen Schlüssel signiert. Verwende für Updates den ursprünglichen Keystore, damit der Zertifikatfingerabdruck gleich bleibt. Der Schlüssel und `android/signing.properties` gehören außerhalb von Git.
+There are two variants:
 
-Für eine ganz neue, separat signierte Installation kannst du einen neuen Schlüssel erzeugen.
+- **Regular app** (`de.notnixxus.fernsperre`, build type `release`): signed with your own release key. Copy `android/signing.properties.example` to `android/signing.properties` and enter the keystore data.
+- **Alpha app** (`de.notnixxus.fernsperre.alpha`, build type `alpha`): signed with the Android debug key (`%USERPROFILE%\.android\debug.keystore`). The current releases use this variant.
+
+For a completely new installation you can create a new release key:
 
 ```powershell
 cd android
 keytool -genkeypair -v -keystore fernsperre-release.jks -alias fernsperre -keyalg RSA -keysize 4096 -validity 10000
-copy signing.properties.example signing.properties   # dann Passwörter eintragen
+copy signing.properties.example signing.properties   # then enter the passwords
 ```
 
-Wichtig: Updates über den PC funktionieren nur, wenn jede neue App-Version mit **demselben** Schlüssel signiert ist. Schlüssel und Passwörter also gut aufheben.
+Important: updates only work if every new app version is signed with the **same** key. Android refuses an update with a different key, and then the only way is to uninstall and pair again. Keep keystores, the debug keystore of the Alpha included, and passwords safe and **never** put them in Git.
 
-### Bauen
+### Build
 
 ```powershell
-# nur PC-Programm (nimmt die zuletzt gebaute App, falls vorhanden, mit hinein)
+# PC program only (embeds the most recently built app, if present)
 powershell -ExecutionPolicy Bypass -File build.ps1
 
-# App und PC-Programm
+# app and PC program
 powershell -ExecutionPolicy Bypass -File build.ps1 -Apk
 ```
 
-Die Ergebnisse landen im Ordner `FernSperre` **neben** dem Quellcode-Ordner:
+The results go into the folder `FernSperre` **next to** the source folder:
 
-- `FernSperre.exe`: PC-Programm mit eingebettetem Anmeldebaustein und, falls beim Build vorhanden, eingebetteter regulärer App
-- `FernSperre.apk`: Android-App
+- `FernSperre.exe`: PC program with the embedded sign-in component and, if present at build time, the embedded app
+- `FernSperre.apk`: Android app
 
-Reihenfolge im Skript: erst die DLL, dann das Programmsymbol, dann (mit `-Apk`) die App, zuletzt die EXE. Die EXE kommt zuletzt, weil sie die App für das Update auf dem Handy in sich trägt. Bei einer neuen App-Version in `android/app/build.gradle` `versionCode` erhöhen, sonst bietet der PC sie nicht als Update an.
+Order in the script: first the DLL, then the program icon, then (with `-Apk`) the app, finally the EXE. The EXE comes last because it carries the app for the phone update. For a new version, raise `AssemblyFileVersion` and `AssemblyInformationalVersion` in `pc/Program.cs` and `versionCode`/`versionName` in `android/app/build.gradle`. Otherwise neither the PC nor the app offers it as an update.
 
 ---
 
 ## Tests
 
-| Test | Was er prüft | Aufruf |
+| Test | What it checks | How to run |
 |---|---|---|
-| **Protokoll** (`test/TestClient.java`) | Koppeln, Verschlüsselung, falsche Schlüssel und gefälschte Antworten, Sperren, Entsperr-Passwort samt Pause, Programme, Fenster, Herunterfahren mit Abbrechen, das Startsignal (Aufbau, Ablehnung falscher Ziele, Senden und Empfangen) und das App-Update, gegen einen Testserver | siehe unten |
-| **Rechte und Selbst-Update** (`test/AccessTests.cs`, `test/UpdateTests.cs`) | Rechte pro Handy und Gast; beim Update: Versionsvergleich ohne Rückschritt, Prüfsummenliste, nur das feste Repository und GitHubs Downloadserver, falsche Größe oder Prüfsumme verwirft das Update, wer aktualisieren darf | `powershell -File test\alpha.ps1` |
-| **Anmeldebaustein** (`test/cp_harness.cpp`) | Lädt die DLL wie Windows: beide Szenarien, V2-Schnittstellen, SID, Ablehnungen und das Protokoll FSU2 | mit clang bauen und starten |
-| **Oberfläche** (`test/make-preview.ps1`) | Erzeugt `test/ui-vorschau.html`: die echte App-Oberfläche mit gespielter Gegenstelle, im Browser bedienbar | `powershell -File test\make-preview.ps1` |
+| **Protocol** (`test/TestClient.java`) | Pairing, encryption, wrong keys and forged responses, locking, unlock password including the pause, programs, windows, shutdown with cancel, the start signal (structure, rejecting wrong targets, sending and receiving), the app update and the PC update (offer, password required, never installs in test mode), against a test server | see below |
+| **Rights and self-update** (`test/AccessTests.cs`, `test/UpdateTests.cs`, `test/CoreTests.cs`) | Rights per phone and guest. For updates: version comparison without going backwards, checksum list, only the fixed repository and GitHub's download servers, wrong size or checksum discards the update, who may update | `powershell -File test\alpha.ps1` |
+| **Sign-in component** (`test/cp_harness.cpp`) | Loads the DLL like Windows does: both scenarios, V2 interfaces, SID, rejections and the FSU2 protocol | build with clang and run |
+| **UI** (`test/make-preview.ps1`) | Creates `test/ui-vorschau.html`: the real app UI with a simulated counterpart, usable in the browser | `powershell -File test\make-preview.ps1` |
 
-Protokolltest gegen den eingebauten Testserver (nur Loopback, Port 47812, sperrt nie wirklich):
+Protocol test against the built-in test server (loopback only, port 47812, never actually locks):
 
 ```powershell
 $exe = "..\FernSperre\FernSperre.exe"
@@ -473,55 +487,56 @@ javac -encoding UTF-8 -d $env:TEMP\fsjava android\app\src\main\java\de\notnixxus
 java -cp $env:TEMP\fsjava TestClient (Get-Content $env:TEMP\fstest\code.txt)
 ```
 
-Die Vorschau zeigt verschiedene Zustände über den Anker in der Adresse, z. B. `ui-vorschau.html#gesperrt`, `#countdown`, `#aus`, `#startet`, `#programme`, `#koppeln`, `#fernsteuern`. Der Fernsteuer-Bildschirm selbst ist nativ (Java) und lässt sich nur in der echten App sehen.
+The preview shows different states via the anchor in the address, e.g. `ui-vorschau.html#gesperrt` (locked), `#countdown`, `#aus` (off), `#startet` (starting), `#programme`, `#koppeln` (pairing), `#fernsteuern`, `#pcupdate`. The remote-control screen itself is native (Java) and can only be seen in the real app.
 
 ---
 
-## Projektaufbau
+## Project structure
 
 ```
-FernSperre-Quellcode/
-├─ build.ps1                  baut DLL, App und EXE
-├─ pc/                        PC-Programm (C#, .NET Framework 4.7.1, WinForms)
-│  ├─ Program.cs              Einstieg: Einrichtung, /dienst, /agent, /verwaltung, /update-installieren, /testserver
-│  ├─ Service.cs              Windows-Dienst, Sperren/Entsperren, Herunterfahren, Admin-Pipe
-│  ├─ Core.cs                 Netzwerk, Koppeln, Protokoll, Befehle, Aussperren
-│  ├─ Access.cs               Rechte, Gäste, Fristen, Prüfung der Befehle ans Hintergrundprogramm
-│  ├─ Agent.cs                Hintergrundprogramm: Programme, Fenster, Hinweise
-│  ├─ Remote.cs               Fernsteuerung: verschlüsselter Kanal und Nachrichtenarten
-│  ├─ RemoteSession.cs        Fernsteuerung im Dienst: Regeln, Weiterleitung, Ende
-│  ├─ RemoteAgent.cs          Fernsteuerung beim Benutzer: Bildschirmbilder, Maus, Tasten, Hinweis
-│  ├─ PowerTimer.cs           Timer: Herunterfahren / Energie sparen nach Zeit, Netzwerkruhe, Programmende
-│  ├─ Procs.cs                Programmliste für den Timer (beim Benutzer)
-│  ├─ Admin.cs                Verwaltung
-│  ├─ Setup.cs                Installieren, Aktualisieren, Entfernen
-│  ├─ SelfUpdate.cs           Selbst-Update aus dem GitHub-Release (prüfen, laden, installieren lassen)
-│  ├─ Store.cs                verschlüsselter Speicher (DPAPI)
-│  ├─ Native.cs               Windows-API (Sitzungen, Pipes, Token)
-│  ├─ Common.cs               Hilfen (JSON, Protokoll-Nachrichten, Pfade)
-│  └─ Ui.cs                   dunkles Aussehen: Knöpfe, Schalter, Dialoge
-├─ cp/                        Anmeldebaustein (C++, Credential Provider V2)
-├─ android/                   App (Java + WebView, ohne Fremdbibliotheken, minSdk 30)
+FernSperre/
+├─ build.ps1                  builds DLL, app and EXE
+├─ pc/                        PC program (C#, .NET Framework 4.7.1, WinForms)
+│  ├─ Program.cs              entry point: setup, /dienst, /agent, /verwaltung, /update-installieren, /testserver
+│  ├─ Service.cs              Windows service, lock/unlock, shutdown, admin pipe
+│  ├─ Core.cs                 network, pairing, protocol, commands, lockout
+│  ├─ Access.cs               rights, guests, deadlines, checks for commands to the background program
+│  ├─ Agent.cs                background program: programs, windows, notices
+│  ├─ Remote.cs               remote control: encrypted channel and message types
+│  ├─ RemoteSession.cs        remote control in the service: rules, forwarding, ending
+│  ├─ RemoteAgent.cs          remote control in the user session: screen pictures, mouse, keys, banner
+│  ├─ PowerTimer.cs           timer: shutdown / sleep after a time, network quiet, program exit
+│  ├─ Procs.cs                program list for the timer (user session)
+│  ├─ Admin.cs                management window
+│  ├─ Setup.cs                install, update, uninstall
+│  ├─ SelfUpdate.cs           self-update from the GitHub release (check, download, hand over to the installer)
+│  ├─ Store.cs                encrypted storage (DPAPI)
+│  ├─ Native.cs               Windows API (sessions, pipes, tokens)
+│  ├─ Common.cs               helpers (JSON, protocol messages, paths)
+│  └─ Ui.cs                   dark look: buttons, switches, dialogs
+├─ cp/                        sign-in component (C++, credential provider V2)
+├─ android/                   app (Java + WebView, no third-party libraries, minSdk 30)
 │  └─ app/src/main/
-│     ├─ assets/index.html    gesamte Oberfläche
+│     ├─ assets/index.html    the whole UI
 │     └─ java/…/fernsperre/   MainActivity, RemoteActivity, RemoteChannel, Proto, KeyVault, Profiles, LockWidget, Updater, Wake …
-├─ test/                      Protokolltest, DLL-Test, Vorschau
-└─ docs/bilder/               Bilder für diese Anleitung
+├─ test/                      protocol test, unit tests, DLL test, UI preview
+└─ docs/bilder/               images for this README
 ```
 
 ---
 
-## Grenzen
+## Limitations
 
-- **Nur Windows 10/11 (x64) und Android 11 oder neuer.**
-- **Nach einem Neustart oder dem Starten** muss sich einmal jemand am PC anmelden, bevor Entsperren per Handy wieder geht.
-- **PC starten** braucht ein LAN-Kabel am PC und klappt nur aus demselben WLAN. Von unterwegs startet man den PC über die App des Routers.
-- **Fenster von Programmen mit Adminrechten** lassen sich nicht schließen, nach vorne holen oder fernsteuern. Windows schützt sie vor normalen Programmen.
-- **Fernsteuern** geht nur bei entsperrtem PC. Benutzerkontensteuerung, Strg+Alt+Entf und der Sperrbildschirm lassen sich nicht fernbedienen. Ton und Dateien werden nicht übertragen.
-- **Kein virtueller Gamecontroller**: das bräuchte einen fremden Kerneltreiber (ViGEmBus), der nicht mehr gepflegt wird.
-- **Energie sparen** per Timer kann auf Geräten mit „Modern Standby“ (viele neuere Laptops) unzuverlässig sein; dort lieber Herunterfahren.
-- **Benachrichtigungen bei geschlossener App** gibt es nicht: dafür bräuchte es einen Server im Internet, und den gibt es bei FernSperre absichtlich nicht.
-- **„Nur Windows Hello“** muss aus sein, damit Windows die Anmeldung mit Passwort annimmt.
-- **Kein Play Store:** Die App wird direkt installiert (APK) und aktualisiert sich über den PC.
-- **Selbst-Update nur ab 1.15** und nur, solange dieses Repository öffentlich ist (siehe [Updates aus der App](#updates-aus-der-app)).
-- **Der Rechner muss erreichbar sein:** im selben Netz oder über Tailscale. Einen Weg über das offene Internet gibt es absichtlich nicht.
+- **Windows 10/11 (x64) and Android 11 or newer only.**
+- **After a restart or a start**, someone has to sign in on the PC once before unlocking from the phone works again.
+- **Start PC** needs a LAN cable on the PC and only works from the same Wi-Fi. On the go, start the PC through your router's app.
+- **Windows of programs with administrator rights** cannot be closed, brought to the front or remote-controlled. Windows protects them from normal programs.
+- **Remote control** only works while the PC is unlocked. User Account Control, Ctrl+Alt+Del and the lock screen cannot be operated remotely. Sound and files are not transferred.
+- **No virtual game controller:** that would need a third-party kernel driver (ViGEmBus) that is no longer maintained.
+- **Sleep** via the timer can be unreliable on devices with "Modern Standby" (many newer laptops). Use shutdown there.
+- **No notifications while the app is closed:** that would need an internet server, and FernSperre deliberately has none.
+- **"Only Windows Hello"** must be off so that Windows accepts signing in with a password.
+- **No Play Store:** the app is installed directly (APK) and updates itself through the PC.
+- **Self-update only from 1.15 on**, and only while this repository is public (see [Updates from the app](#updates-from-the-app)).
+- **The PC must be reachable:** on the same network or via Tailscale. There is deliberately no path over the open internet.
+- **The interface is German only.**
