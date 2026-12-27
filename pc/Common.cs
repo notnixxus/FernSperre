@@ -109,7 +109,7 @@ namespace FernSperre
         static readonly object L = new object();
         public static bool Console;
 
-        public static void Init(string dir) { file = dir == null ? null : Path.Combine(dir, "protokoll.txt"); }
+        public static void Init(string dir) { file = dir == null ? null : Path.Combine(dir, "protokoll.txt"); Verlauf.Init(dir); }
 
         public static void W(string msg)
         {

@@ -51,6 +51,7 @@ namespace FernSperre
                 return;
             }
             Log.W(Dev.Name + " (" + Ip + "): Fernsteuerung begonnen");
+            Verlauf.Handy(Dev.Name, Ip == null ? null : Ip.ToString(), "Fernsteuerung begonnen");
             Notify("„" + Dev.Name + "“ steuert jetzt diesen PC.");
             var watch = new Timer(_ => Watch(), null, 1000, 1000);
             var outT = new Thread(AgentToPhone) { IsBackground = true, Name = "remote-out" };
@@ -178,6 +179,7 @@ namespace FernSperre
             try { sock.Close(); } catch { }
             int min = (int)((K.NowMs() - Started) / 60000);
             Log.W("Fernsteuerung beendet (" + Dev.Name + ", " + min + " min): " + reason);
+            Verlauf.Handy(Dev.Name, Ip == null ? null : Ip.ToString(), "Fernsteuerung beendet nach " + min + " min: " + reason);
             Notify("Fernsteuerung durch „" + Dev.Name + "“ beendet: " + reason);
         }
 

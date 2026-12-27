@@ -182,6 +182,7 @@ namespace FernSperre
             // ---------- footer
             Ui.Button(this, "Deinstallieren…", M, y, 150, Kind.Danger, (s, e) => Setup.UninstallFromUi(this));
             Ui.Button(this, "Notfall-Stopp", M + 160, y, 150, Kind.Danger, (s, e) => Do(() => Call("cmd", "panic")));
+            Ui.Button(this, "Verlauf…", M + 320, y, 130, Kind.Normal, (s, e) => { if (call != null) using (var f = new VerlaufForm(call)) f.ShowDialog(this); });
             Ui.Button(this, "Aktualisieren", W - M - 140, y, 140, Kind.Normal, (s, e) => Reload());
             // taller than many laptop screens: scroll instead of running off the bottom
             int full = y + 36 + 26;

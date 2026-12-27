@@ -629,6 +629,11 @@ namespace FernSperre
                     return Json.Ok();
                 case "log":
                     return Json.Ok("text", Log.Tail(300));
+                case "verlauf":
+                {
+                    int days = (int)Math.Max(1, Math.Min(365, r.Long("days") ?? 30));
+                    return Json.Ok("items", Verlauf.Read(days).Take(3000).Select(Verlauf.ToJson).ToList());
+                }
             }
             return Json.Err("Unbekannt");
         }

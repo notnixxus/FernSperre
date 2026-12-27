@@ -16,7 +16,7 @@ The UI of both the app and the PC program is in German. Where this README mentio
 
 Grab `FernSperre.exe` and the APK from the [latest release](https://github.com/notnixxus/FernSperre/releases/latest). Since 1.15 both of them can be updated from inside the app, so you only download them by hand once.
 
-Current version: PC 1.16.0, app 1.16. The app is currently published as the Alpha build (package `de.notnixxus.fernsperre.alpha`).
+Current version: PC 1.17.0, app 1.16. The app is currently published as the Alpha build (package `de.notnixxus.fernsperre.alpha`).
 
 It passes the automated tests and a full protocol test against the built-in test server. I haven't run this exact version on real hardware yet, so expect rough edges.
 
@@ -32,6 +32,7 @@ It passes the automated tests and a full protocol test against the built-in test
 - Timer: shut down or sleep after X minutes, when the network goes quiet (download done) or when a certain program exits.
 - Per-phone rights and time-limited guest access.
 - Emergency stop that cuts all remote access at once.
+- A history of when the PC was switched on, off, restarted or put to sleep, and of everything done from a phone.
 - Update the PC program and the app from the phone.
 
 On the PC side there's a management window (`Verwaltung`) for pairing phones, setting rights and passwords, pausing access, ending a remote session and reading the access log.
@@ -125,6 +126,9 @@ The parts worth knowing:
 - `Gast koppeln…` pairs a guest with chosen rights and a time limit. Guests can never unlock, need someone at the PC to approve remote control, and are removed when they expire.
 - `Jede Sitzung hier am PC bestätigen` makes the PC ask before every remote session. No answer within 20 seconds counts as no.
 - Remove a lost phone and it's locked out immediately.
+- `Verlauf…` opens the history: when the PC was turned on, shut down, restarted, went to sleep or wasn't shut down cleanly, plus every action from a phone (lock, unlock, rejected passwords, programs, windows, shutdown requests, timers, remote sessions, updates). You can filter by on/off or phone and look back 7, 30 or 90 days.
+
+The on/off part comes from the Windows event log, so it also covers the time before FernSperre was installed and doesn't care whether the PC was shut down from the phone or the start menu. Phone actions are kept in `C:\ProgramData\FernSperre\verlauf.txt`. With Fast Startup turned on, Windows logs a shutdown as hibernation, which the history tries to sort out; a pressed power button or power cut shows up as "Nicht sauber aus" at the next start.
 
 The tray icon also has an emergency stop. It doesn't need admin rights, so anyone sitting at the PC can kill remote access. Turning it back on needs the management window.
 
@@ -268,7 +272,7 @@ About signing: the regular app (`release` build type) needs your own keystore co
 ## Tests
 
 - `test/TestClient.java` runs the real app protocol code against the built-in test server: pairing, encryption, forged responses, lock, unlock password and lockout, programs, windows, shutdown and cancel, Wake-on-LAN, app update and PC update.
-- `test/AccessTests.cs`, `test/UpdateTests.cs` and `test/CoreTests.cs` cover rights, guests and the update checks. Run them with `powershell -File test\alpha.ps1`.
+- `test/AccessTests.cs`, `test/UpdateTests.cs`, `test/VerlaufTests.cs` and `test/CoreTests.cs` cover rights, guests, the update checks and the history. Run them with `powershell -File test\alpha.ps1`.
 - `test/cp_harness.cpp` loads the credential provider the same way Windows does.
 - `test/make-preview.ps1` builds `test/ui-vorschau.html`, the real app UI with a fake PC behind it. Use anchors like `#gesperrt`, `#fenster` or `#pcupdate` to jump to a state.
 

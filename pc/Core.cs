@@ -565,10 +565,12 @@ namespace FernSperre
             if (cmd == "panic")
             {
                 Panic(dev.Name + " (" + ip + ")", true);
+                Verlauf.Handy(dev.Name, ip.ToString(), "Notfall-Stopp ausgelöst");
                 return Json.Ok("msg", "Notfall-Stopp: Fernzugriff ist aus, der PC wird gesperrt. Wieder einschalten geht nur am PC in der Verwaltung.");
             }
             if (fresh) NotifyAsync("FernSperre verbunden mit " + dev.Name + ".");
             var result = Dispatch(dev, cmd, req, ip, version);
+            try { Record(dev, cmd, req, ip, result); } catch { }
             lock (Store.L)
             {
                 long now = K.NowMs();
@@ -578,6 +580,36 @@ namespace FernSperre
                     dev.LastAction = now;
             }
             return result;
+        }
+
+        /// Phone actions for the history (Verlauf). Lists and status queries are left out.
+        static void Record(Device dev, string cmd, Dictionary<string, object> req, IPAddress ip, Dictionary<string, object> res)
+        {
+            bool ok = res.Bool("ok") == true;
+            string err = res.Str("err") ?? res.Str("msg") ?? "";
+            string text = null;
+            switch (cmd)
+            {
+                case "lock": text = ok ? "PC gesperrt" : "Sperren fehlgeschlagen: " + err; break;
+                case "unlock": text = ok ? (res.Str("msg") == "Entsperrt." ? "PC entsperrt" : "Entsperren: " + res.Str("msg")) : "Entsperren abgelehnt: " + err; break;
+                case "power":
+                {
+                    string a = req.Str("action") ?? "";
+                    if (a == "cancel") text = ok ? "Herunterfahren/Neustart abgebrochen" : null;
+                    else if (ok) text = (a == "restart" ? "Neustart" : "Herunterfahren") + " in " + (res.Long("powerIn") ?? 0) + " s angefordert";
+                    else text = (a == "restart" ? "Neustart" : a == "shutdown" ? "Herunterfahren" : "Ein/Aus-Befehl") + " abgelehnt: " + err;
+                    break;
+                }
+                case "timer": text = ok ? (res.Str("msg") ?? "Timer gestellt").TrimEnd('.') : null; break;
+                case "timer-cancel": text = ok ? "Timer abgebrochen" : null; break;
+                case "launch": text = ok ? "Programm geöffnet: " + (res.Str("name") ?? "?") : null; break;
+                case "focus": text = ok ? "Fenster in den Vordergrund geholt" : null; break;
+                case "minimize": text = ok ? "Fenster minimiert" : null; break;
+                case "close": text = ok ? "Fenster geschlossen" : null; break;
+                case "pc-update": text = ok ? "PC-Update gestartet (" + (req.Str("tag") ?? "?") + ")" : "PC-Update abgelehnt: " + err; break;
+                case "remote-open": text = ok ? null : "Fernsteuerung abgelehnt: " + err; break; // start and end come from the session
+            }
+            if (text != null) Verlauf.Handy(dev.Name, ip.ToString(), text);
         }
 
         Dictionary<string, object> Dispatch(Device dev, string cmd, Dictionary<string, object> req, IPAddress ip, string version)
