@@ -486,58 +486,6 @@ public class MainActivity extends Activity {
                 }
                 return r.toString();
             }
-            case "remote": { // remote control: handshake here, the session itself runs in RemoteActivity
-                if (!paired()) throw new IllegalStateException("Nicht gekoppelt.");
-                if (!authed) {
-                    r.put("ok", false);
-                    r.put("needAuth", true);
-                    return r.toString();
-                }
-                ensureLocalNetwork();
-                String dev = deviceId();
-                List<String> hs = hosts();
-                int[] used = {0};
-                KeyVault kv = vault();
-                RemoteChannel.Handshake hk = new RemoteChannel.Handshake();
-                JSONObject q = new JSONObject();
-                q.put("cmd", "remote-open");
-                q.put("pw", new JSONObject(arg).optString("pw", ""));
-                q.put("epub", Proto.b64(hk.pub));
-                String ticket;
-                byte[] pcPub, salt;
-                try {
-                    JSONObject d = new JSONObject(Proto.call(hs, dev, kv, q.toString(), used));
-                    if (!d.optBoolean("ok", false)) {
-                        r.put("ok", false);
-                        r.put("err", d.optString("err", "Der PC hat die Fernsteuerung abgelehnt."));
-                        return r.toString();
-                    }
-                    ticket = d.optString("ticket", "");
-                    pcPub = Proto.unb64(d.optString("epub", ""));
-                    // binds the session keys to this pairing: only the paired PC can compute the same salt
-                    salt = kv.mac(Proto.u8("remote\n" + dev + "\n" + ticket));
-                } catch (Exception e) {
-                    return callFailed(e);
-                }
-                if (used[0] > 0) saveHosts(hs, used[0]);
-                byte[] okm = hk.derive(pcPub, salt);
-                RemoteChannel ch;
-                try {
-                    ch = RemoteChannel.open(hs.get(used[0]), dev, ticket, okm, RemoteActivity.hello(RemoteActivity.qualityPref(this)));
-                } catch (java.io.IOException e) {
-                    throw new IllegalStateException("Fernsteuerung: Verbindung zum PC fehlgeschlagen (" + e.getMessage() + ")");
-                } finally {
-                    java.util.Arrays.fill(okm, (byte) 0);
-                    java.util.Arrays.fill(salt, (byte) 0);
-                }
-                RemoteActivity.handOver(new RemoteActivity.Pending(ch, prefs.getString("pcName", "")));
-                runOnUiThread(() -> {
-                    if (resumed) startActivity(new Intent(this, RemoteActivity.class));
-                    else RemoteActivity.discard(); // app left meanwhile: never keep a session open unseen
-                });
-                r.put("ok", true);
-                return r.toString();
-            }
             case "back": { // the page has an overlay open: back closes it instead of the app
                 boolean on = "1".equals(arg);
                 runOnUiThread(() -> setBackHook(on));

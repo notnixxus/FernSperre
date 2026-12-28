@@ -20,7 +20,6 @@ namespace FernSperre
             public void Notify(string text) { }
             public string Unlock(Cred c) { throw new NotSupportedException(); }
             public string Sleep() { throw new NotSupportedException(); }
-            public Stream RemoteAgent(string deviceName, out string err) { err = "test"; return null; }
             public string Power(string action, int delay, string comment) { Delay = delay; return null; }
             public Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeout)
             {
@@ -65,11 +64,11 @@ namespace FernSperre
             Set();
             var s = Run("status");
             Check(Run("apps").Bool("ok") == true && Run("windows").Bool("ok") == true, "legacy clients keep apps and windows");
-            foreach (var gone in new[] { "tools", "share", "media", "audio", "audio-set", "sysinfo", "proc-end", "shot" })
+            foreach (var gone in new[] { "tools", "share", "media", "audio", "audio-set", "sysinfo", "proc-end", "shot", "remote-open", "ask-remote" })
                 Check(Run(gone, "action", "list").Bool("ok") == false, "removed command " + gone + " is refused");
             Set(new[] { "lock" });
             Check(Run("lock").Bool("ok") == true && Run("apps").Bool("ok") == false && Run("windows").Bool("ok") == false
-                && Run("remote-open").Bool("ok") == false && Run("power", "action", "restart").Bool("ok") == false && Run("procs").Bool("ok") == false,
+                && Run("power", "action", "restart").Bool("ok") == false && Run("procs").Bool("ok") == false,
                 "lock-only device cannot control other features");
             Set(new[] { "windows" });
             var wr = (Dictionary<string, object>)Run("windows", "deviceId", "second", "accessVersion", "forged", "deadline", long.MaxValue)["request"];
@@ -106,7 +105,7 @@ namespace FernSperre
                 && Store.S.RemoteEnabled && phone.GuestUntil <= K.NowMs() + 2 * 3600000L + 1000,
                 "guest never unlocks, cannot trigger the emergency stop and ends on time");
             Check(Run("windows").Bool("ok") == true && Run("timer", "mode", "time", "action", "sleep", "minutes", 5).Bool("ok") == false
-                && Run("procs").Bool("ok") == false && Run("remote-open").Bool("ok") == false, "guest rights limit timer and remote control");
+                && Run("procs").Bool("ok") == false && Run("verlauf").Bool("ok") == false, "guest rights limit timer and history");
             Check(Run("status").Bool("guest") == true && !Run("status").ContainsKey("devices"), "guest does not see the device list");
             Set(new[] { "lock" });
             Check(Run("status").ContainsKey("devices") && Run("panic").Bool("ok") == true && !Store.S.RemoteEnabled
@@ -117,17 +116,22 @@ namespace FernSperre
                 "agent accepts the device's own commands");
             var other = new Dictionary<string, object>(wins); other["op"] = "launch";
             Check(!Access.AuthorizeAgent(other, false), "agent refuses an op the device may not use");
-            Set(new[] { "control" });
-            Store.S.ControlOn = true;
+            Set(new[] { "windows" });
             Store.S.AccessVersion = "v1";
-            var request = Json.Obj("op", "ask-remote", "deviceId", "first", "accessVersion", "v1", "deadline", K.NowMs() + 20000);
-            Check(Access.AuthorizeAgent(request, false) && !Access.AuthorizeAgent(request, null)
-                && !Access.AuthorizeAgent(request, true), "question at the PC requires an unlocked desktop");
+            var request = Json.Obj("op", "windows", "deviceId", "first", "accessVersion", "v1", "deadline", K.NowMs() + 20000);
+            Check(Access.AuthorizeAgent(request, false), "agent accepts a fresh request");
             Access.Invalidate();
             Check(!Access.AuthorizeAgent(request, false), "old request cannot survive a pause and resume");
             request["accessVersion"] = Store.S.AccessVersion;
             request["deadline"] = K.NowMs() - 1;
             Check(!Access.AuthorizeAgent(request, false), "stale agent command denied");
+
+            Set(new[] { "lock" });
+            var v = Run("verlauf", "days", 9999);
+            Check(v.Bool("ok") == true && v.Long("days") == 90, "owner phone reads the history, at most 90 days");
+            Set(new string[0]);
+            Check(Run("verlauf").Bool("ok") == true, "history needs no extra right, only an owner phone");
+            Check(Array.IndexOf(Access.Names, "control") < 0, "remote control right is gone");
 
             Set();
             foreach (object bad in new object[] { 29, 7201, "60", null, 31.5 })

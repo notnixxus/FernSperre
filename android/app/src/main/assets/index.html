@@ -90,8 +90,13 @@
   .win .acts button { flex:1; padding:8px 4px; min-height:38px; font-size:13px; }
   .empty { color:var(--asche); padding:28px 0; text-align:center; }
 
-  #btnRemote { margin-top:12px; min-height:50px; }
-  #btnRemote svg { vertical-align:-4px; margin-right:8px; }
+  .vl-day { margin:18px 0 2px; font-size:13px; color:var(--asche); font-weight:600; }
+  .vl { display:flex; gap:12px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--fuge); }
+  .vl .dot { flex:none; width:9px; height:9px; border-radius:50%; margin-top:7px; background:var(--asche); }
+  .vl .dot.an, .vl .dot.wach { background:#50c878; } .vl .dot.neustart { background:#e6b43c; }
+  .vl .dot.absturz { background:var(--signal); } .vl .dot.handy { background:#5aa0f0; }
+  .vl .t { flex:none; width:44px; color:var(--asche); font-variant-numeric:tabular-nums; }
+  .vl .what { min-width:0; } .vl .who { font-size:13px; color:var(--asche); overflow-wrap:anywhere; }
 
   /* ---------- Untere Leiste */
   .tabbar { position:fixed; left:0; right:0; bottom:0; height:var(--bar); display:flex; background:var(--nacht); border-top:1px solid var(--fuge); z-index:5; }
@@ -223,7 +228,6 @@
     </div>
 
     <button class="primary" id="btnMain" disabled>…</button>
-    <button class="wide hidden" id="btnRemote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8l4 2-4 2z" fill="currentColor"/></svg>Fernsteuern</button>
     <div class="cluster" id="delayBox"><label for="delay">Ausschalten oder Neustart nach</label>
       <select id="delay"><option value="30">30 Sekunden</option><option value="300">5 Minuten</option><option value="900">15 Minuten</option><option value="1800">30 Minuten</option><option value="3600">1 Stunde</option><option value="7200">2 Stunden</option></select>
     </div>
@@ -244,12 +248,13 @@
   </div>
 
   <div id="pWins" class="page hidden">
-    <div id="winRemote" class="card hidden">
-      <h2>Fernsteuern</h2>
-      <p class="small">Den Bildschirm des PCs auf dem Handy sehen und mit Fingern und Tastatur bedienen. Bei einem Fenster unten holt „Steuern“ es erst nach vorne.</p>
-      <button class="primary wide" id="btnWinRemote">Bildschirm fernsteuern</button>
-    </div>
     <div id="winList"></div>
+  </div>
+
+  <div id="pLog" class="page hidden">
+    <div class="seg" id="vlKind"><button data-v="alle" class="on">Alles</button><button data-v="power">An / Aus</button><button data-v="handy">Handy</button></div>
+    <div class="seg" id="vlDays"><button data-v="7">7 Tage</button><button data-v="30" class="on">30 Tage</button><button data-v="90">90 Tage</button></div>
+    <div id="vlList"></div>
   </div>
 
   <div id="pSet" class="page hidden">
@@ -280,7 +285,7 @@
     </div>
     <div id="panicBox" class="hidden">
       <h2>Notfall</h2>
-      <p class="dim">Schaltet den Fernzugriff sofort ab, beendet eine laufende Fernsteuerung, bricht Timer ab und sperrt den PC. Wieder einschalten geht nur am PC in der Verwaltung.</p>
+      <p class="dim">Schaltet den Fernzugriff sofort ab, bricht Timer ab und sperrt den PC. Wieder einschalten geht nur am PC in der Verwaltung.</p>
       <button class="danger fill wide" id="btnPanic" style="margin-top:14px">Notfall-Stopp</button>
     </div>
     <div id="pcUpdBox" class="hidden">
@@ -302,6 +307,7 @@
     <button data-tab="pPc" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>PC</button>
     <button data-tab="pApps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Programme</button>
     <button data-tab="pWins"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="14" height="11" rx="2"/><path d="M17 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h2"/></svg>Fenster</button>
+    <button data-tab="pLog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Verlauf</button>
     <button data-tab="pSet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Optionen</button>
   </nav>
 </section>
@@ -312,7 +318,7 @@
     <p id="pinText">Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.</p>
     <input id="pinIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:16px" aria-label="Entsperr-Passwort">
     <div class="row2"><button id="pinCancel">Abbrechen</button><button id="pinOk" class="primary">Entsperren</button></div>
-    <p class="small">Nach 3 falschen Eingaben 5 Minuten Pause, nach 6 werden Entsperren und Fernsteuern per Handy am PC abgeschaltet.</p>
+    <p class="small">Nach 3 falschen Eingaben 5 Minuten Pause, nach 6 wird das Entsperren per Handy am PC abgeschaltet.</p>
   </div>
 </div>
 
@@ -431,7 +437,6 @@ function setMain(label, mode, spin) {
 const can = p => !lastStatus || !Array.isArray(lastStatus.perms) || lastStatus.perms.includes(p);
 function setStatus(s) {
   lastStatus = s;
-  $('btnRemote').classList.add('hidden');
   $('pwrRow').classList.toggle('hidden', !s || !can('power'));
   if (!s) $('tmBanner').classList.add('hidden');
   if (s) applyRights(s);
@@ -488,8 +493,6 @@ function setStatus(s) {
   } else if (s.locked === false) {
     setLook('open', 'Entsperrt', '');
     if (can('lock')) setMain('Sperren', 'lock'); else setMain('Entsperrt', null);
-    $('btnRemote').classList.toggle('hidden', !s.control);
-    $('winRemote').classList.toggle('hidden', !s.control);
   } else {
     setLook('', 'Abgemeldet', 'Niemand ist am PC angemeldet. Melde dich einmal am PC an.');
     setMain('Niemand angemeldet', null);
@@ -765,11 +768,6 @@ async function loadWins() {
         };
         acts.append(b);
       };
-      if (lastStatus && lastStatus.control) {
-        const st = el('button', 'primary', 'Steuern');
-        st.onclick = () => askRemote(st, x.h);
-        acts.append(st);
-      }
       mk('Nach vorne', 'focus', 'Fenster nach vorne geholt');
       mk('Minimieren', 'minimize', 'Minimiert');
       mk('Schließen', 'close', 'Schließen angefordert', '„' + x.title + '“ schließen? Ungespeichertes fragt das Programm selbst nach.', 'danger');
@@ -779,24 +777,46 @@ async function loadWins() {
   } catch (e) { box.replaceChildren(el('div', 'empty warn', e.message)); }
 }
 
-// ---------- remote control: runs in its own screen of the app (RemoteActivity)
-let remoteBtn = null, remoteWin = null; // which button shows the spinner, which window comes to the front first
-async function remoteStart(pw) {
-  if (busy) return;
-  const b = remoteBtn || $('btnRemote');
-  busy = true; const old = b.innerHTML; b.disabled = true;
-  b.insertAdjacentHTML('beforeend', '<span class="spin"></span>');
+// ---------- history (Verlauf): PC on/off/restart from the Windows event log and what phones did
+const VL_KIND = { an: 'Eingeschaltet', aus: 'Ausgeschaltet', neustart: 'Neustart', schlaf: 'Energie sparen', wach: 'Aufgewacht',
+  absturz: 'Nicht sauber aus', handy: 'Handy' };
+const VL_POWER = ['an', 'aus', 'neustart', 'schlaf', 'wach', 'absturz'];
+let vlItems = null, vlLoadedDays = 0;
+async function loadLog(force) {
+  const box = $('vlList');
+  if (lastStatus && lastStatus.guest) { box.replaceChildren(el('div', 'empty', 'Den Verlauf sehen nur die eigenen Handys, keine Gäste.')); return; }
+  const days = parseInt(segVal('vlDays'), 10) || 30;
+  if (!force && vlItems && vlLoadedDays === days) { renderLog(); return; }
+  box.replaceChildren(el('div', 'empty', 'Lade Verlauf …'));
   try {
-    if (remoteWin != null) await req({ cmd: 'focus', h: remoteWin }).catch(() => {}); // window gone: control the screen anyway
-    let r = await FS.call('remote', { pw });
-    if (r.needAuth) {
-      if (!(await auth())) throw new Error('Nicht bestätigt.');
-      r = await FS.call('remote', { pw });
-    }
-    if (!r.ok) throw new Error(r.err || 'Fehler');
-  } catch (e) { toast(e.message, true); setTimeout(() => refresh(true), 800); }
-  finally { b.innerHTML = old; b.disabled = false; busy = false; }
+    vlItems = (await req({ cmd: 'verlauf', days })).items || [];
+    vlLoadedDays = days;
+    renderLog();
+  } catch (e) { vlItems = null; box.replaceChildren(el('div', 'empty warn', e.message)); }
 }
+function renderLog() {
+  const box = $('vlList');
+  const kind = segVal('vlKind');
+  const list = (vlItems || []).filter(i => kind === 'alle' || (kind === 'handy' ? i.kind === 'handy' : VL_POWER.includes(i.kind)));
+  box.replaceChildren();
+  if (!list.length) { box.append(el('div', 'empty', 'Keine Einträge in den letzten ' + vlLoadedDays + ' Tagen.')); return; }
+  let day = '';
+  list.forEach(i => {
+    // "2026-12-27 14:06:35", PC local time
+    const d = new Date(i.t.replace(' ', 'T'));
+    const dayText = isNaN(d) ? i.t.slice(0, 10) : d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (dayText !== day) { day = dayText; box.append(el('div', 'vl-day', dayText)); }
+    const row = el('div', 'vl');
+    const what = el('div', 'what');
+    what.append(el('div', null, i.text || VL_KIND[i.kind] || i.kind),
+                el('div', 'who', (VL_KIND[i.kind] || i.kind) + (i.who ? ' · ' + i.who : '')));
+    row.append(el('span', 'dot ' + (i.kind || '')), el('span', 't', i.t.slice(11, 16)), what);
+    box.append(row);
+  });
+}
+segInit('vlKind', () => renderLog());
+segInit('vlDays', () => loadLog(true));
+
 // Profiles and actions
 function failure(e) { toast(e.message || 'Fehler',true); }
 function button(parent,label,fn) {
@@ -856,17 +876,17 @@ bind('wearToggle',async () => {
   if (r.pending) toast('Benachrichtigungen zulassen und erneut prüfen.');
   state = await nativeCall('state'); renderProfiles();
 });
-function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); apps = []; appsLoaded = false; }
+function clearLists() { $('appList').replaceChildren(); $('winList').replaceChildren(); $('vlList').replaceChildren(); apps = []; appsLoaded = false; vlItems = null; }
 
 // ---------- rights: what this phone may do decides which buttons and tabs exist
 const RIGHT_NAMES = { lock: 'Sperren', unlock: 'Entsperren', power: 'Ausschalten und Timer', apps: 'Programme öffnen',
-  windows: 'Fenster steuern', control: 'Fernsteuern' };
+  windows: 'Fenster steuern' };
 function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
 function applyRights(s) {
-  const tabFor = { pApps: ['apps'], pWins: ['windows', 'control'] };
+  const tabFor = { pApps: ['apps'], pWins: ['windows'] };
   document.querySelectorAll('.tabbar button').forEach(b => {
     const need = tabFor[b.dataset.tab];
-    const hide = need && Array.isArray(s.perms) && !need.some(p => s.perms.includes(p));
+    const hide = (need && Array.isArray(s.perms) && !need.some(p => s.perms.includes(p))) || (b.dataset.tab === 'pLog' && !!s.guest);
     b.classList.toggle('hidden', !!hide);
     if (hide && curTab === b.dataset.tab) document.querySelector('.tabbar button[data-tab=pPc]').click();
   });
@@ -891,7 +911,7 @@ function renderDevices(list) {
   list.forEach(d => {
     const r = el('div', 'kv');
     r.append(el('span', null, d.name + (d.self ? ' (dieses)' : '') + (d.guest ? ' · Gast' : '')),
-             el('span', null, d.controls ? 'steuert gerade' : d.online ? 'verbunden' : 'seit ' + d.created));
+             el('span', null, d.online ? 'verbunden' : 'seit ' + d.created));
     box.append(r);
   });
   const others = list.filter(d => !d.self).map(d => d.name + '|' + d.created);
@@ -966,7 +986,7 @@ $('btnTmCancel').onclick = async () => {
 
 // ---------- emergency stop
 $('btnPanic').onclick = async () => {
-  if (!(await ask('Notfall-Stopp?', 'Fernzugriff sofort aus, laufende Fernsteuerung beenden, PC sperren. Wieder einschalten geht nur am PC in der Verwaltung – auch von diesem Handy aus nicht.', 'Jetzt stoppen', true))) return;
+  if (!(await ask('Notfall-Stopp?', 'Fernzugriff sofort aus, Timer abbrechen, PC sperren. Wieder einschalten geht nur am PC in der Verwaltung – auch von diesem Handy aus nicht.', 'Jetzt stoppen', true))) return;
   await action($('btnPanic'), { cmd: 'panic' }, 'Notfall-Stopp ausgelöst');
 };
 
@@ -975,15 +995,16 @@ let curTab = 'pPc';
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
   curTab = b.dataset.tab;
   document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x === b));
-  ['pPc', 'pApps', 'pWins', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
+  ['pPc', 'pApps', 'pWins', 'pLog', 'pSet'].forEach(p => $(p).classList.toggle('hidden', p !== curTab));
   window.scrollTo(0, 0);
   if (curTab === 'pWins') loadWins();
+  if (curTab === 'pLog') loadLog(false);
   if (curTab === 'pApps' && !appsLoaded) loadApps();
 });
 $('search').oninput = renderApps;
 $('btnRefresh').onclick = () => {
   refresh();
-  if (curTab === 'pWins') loadWins(); else if (curTab === 'pApps') loadApps();
+  if (curTab === 'pWins') loadWins(); else if (curTab === 'pApps') loadApps(); else if (curTab === 'pLog') loadLog(true);
 };
 $('btnMain').onclick = () => {
   const mode = $('btnMain').dataset.mode;
@@ -1004,32 +1025,16 @@ $('btnPwrCancel').onclick = async () => {
   const d = await action($('btnPwrCancel'), { cmd: 'power', action: 'cancel' }, 'Abgebrochen');
   if (d) setPower(null);
 };
-async function askRemote(btn, win) {
-  remoteBtn = btn; remoteWin = win == null ? null : win;
-  // a guest has no unlock password: there a person at the PC says yes or no
-  if (lastStatus && lastStatus.guest) {
-    if (await ask('PC fernsteuern?', 'Am PC erscheint eine Frage. Jemand dort muss innerhalb von 20 Sekunden auf „Erlauben“ klicken.', 'Anfragen'))
-      remoteStart('');
-    return;
-  }
-  openPin('remote');
-}
-$('btnRemote').onclick = () => askRemote($('btnRemote'));
-$('btnWinRemote').onclick = () => askRemote($('btnWinRemote'));
-
-// the unlock password sheet, for unlocking and for starting remote control
+// the unlock password sheet, for unlocking and for PC updates
 let pinMode = 'unlock';
 function openPin(mode) {
   pinMode = mode;
-  const remote = mode === 'remote', upd = mode === 'pcupdate';
-  $('pinTitle').textContent = upd ? 'PC aktualisieren' : remote ? 'PC fernsteuern' : 'PC entsperren';
-  $('pinText').textContent = remote
-    ? 'Zur Sicherheit auch hier dein Entsperr-Passwort. Am PC sieht man danach oben einen Hinweis, dass dieses Handy steuert.' +
-      (lastStatus && lastStatus.ask ? ' Außerdem muss jemand am PC die Sitzung erlauben (20 Sekunden Zeit).' : '')
-    : 'Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.';
+  const upd = mode === 'pcupdate';
+  $('pinTitle').textContent = upd ? 'PC aktualisieren' : 'PC entsperren';
+  $('pinText').textContent = 'Gib dein Entsperr-Passwort ein – das, das du am PC in der Verwaltung festgelegt hast.';
   if (upd) $('pinText').textContent = 'Der PC lädt ' + (pcUpd && pcUpd.latest) + ' von GitHub, prüft die Datei und installiert sie. ' +
     'Der Dienst startet dabei neu, die App ist rund eine Minute getrennt. Zur Bestätigung dein Entsperr-Passwort.';
-  $('pinOk').textContent = upd ? 'Aktualisieren' : remote ? 'Verbinden' : 'Entsperren';
+  $('pinOk').textContent = upd ? 'Aktualisieren' : 'Entsperren';
   $('pinIn').value = '';
   $('pinDlg').classList.remove('hidden');
   syncBack();
@@ -1072,8 +1077,7 @@ function submitPin() {
   const pw = $('pinIn').value;
   if (!pw) { $('pinIn').focus(); return; }
   closePin();
-  if (pinMode === 'remote') remoteStart(pw);
-  else if (pinMode === 'pcupdate') pcUpdateRun(pw);
+  if (pinMode === 'pcupdate') pcUpdateRun(pw);
   else action($('btnMain'), { cmd: 'unlock', pw }, 'PC entsperrt');
 }
 $('pinOk').onclick = submitPin;

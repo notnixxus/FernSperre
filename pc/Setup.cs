@@ -166,7 +166,7 @@ namespace FernSperre
                     CloseServiceHandle(svc);
                 }
                 finally { CloseServiceHandle(scm); }
-                Run("sc.exe", "description FernSperre \"Fernsteuerung (Sperren/Entsperren) per gekoppeltem Handy\"");
+                Run("sc.exe", "description FernSperre \"PC per gekoppeltem Handy sperren, entsperren und ausschalten\"");
                 Run("sc.exe", "failure FernSperre reset= 86400 actions= restart/5000/restart/5000/restart/30000");
 
                 // credential provider (only becomes active when the service sends credentials)
@@ -294,7 +294,7 @@ namespace FernSperre
             Ui.Style(this, "FernSperre einrichten", W, 100);
             Controls.Add(new LockGlyph { Left = M, Top = 26, Width = 40, Height = 48 });
             Ui.Label(this, "FernSperre", M + 58, 20, 400, 36, Ui.FH);
-            Ui.Label(this, inst ? "Ist installiert. Hier aktualisierst oder entfernst du es." : "PC per Handy sperren, entsperren und fernsteuern.",
+            Ui.Label(this, inst ? "Ist installiert. Hier aktualisierst oder entfernst du es." : "PC per Handy sperren, entsperren und ausschalten.",
                 M + 60, 56, CW - 60, 22, null, Ui.Dim);
             int y = 104;
             Ui.Rule(this, M, y, CW);

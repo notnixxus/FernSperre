@@ -7,11 +7,11 @@ using System.ServiceProcess;
 using System.Threading;
 using System.Windows.Forms;
 
-// Keep in step with the GitHub release tag (v1.17.0): the self-update compares these numbers.
+// Keep in step with the GitHub release tag (v1.18.0): the self-update compares these numbers.
 [assembly: System.Reflection.AssemblyProduct("FernSperre")]
 [assembly: System.Reflection.AssemblyTitle("FernSperre")]
-[assembly: System.Reflection.AssemblyFileVersion("1.17.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.17.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.18.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.18.0")]
 
 namespace FernSperre
 {

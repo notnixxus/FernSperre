@@ -44,9 +44,9 @@ namespace FernSperre
         AdminClient client;
         Func<object[], Dictionary<string, object>> call; // the service (or a preview)
         readonly LockGlyph glyph;
-        readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty, lblSession;
-        readonly Toggle chkRemote, chkUnlock, chkControl, chkAsk;
-        readonly FButton btnRevoke, btnRights, btnCred, btnCredDel, btnPin, btnEndRemote;
+        readonly Label lblState, lblAddr, lblAddrWhere, lblAddrHint, lblCredState, lblPinState, lblUnlockNote, lblEmpty;
+        readonly Toggle chkRemote, chkUnlock;
+        readonly FButton btnRevoke, btnRights, btnCred, btnCredDel, btnPin;
         readonly ListView devs;
         readonly TextBox log;
         List<string> addrs = new List<string>();
@@ -134,33 +134,6 @@ namespace FernSperre
             y += 10;
             lblUnlockNote = Ui.Label(this, "", M, y, CW, 20, Ui.FS, Ui.Dim);
             y += 34;
-            Ui.Rule(this, M, y, CW);
-
-            // ---------- remote control of the whole PC
-            y += 18;
-            Ui.Label(this, "Fernsteuerung (Bildschirm sehen und bedienen)", M, y + 4, 420, 22, Ui.FB);
-            chkControl = Ui.Check(this, "Erlaubt", W - M - 150, y, 150);
-            chkControl.CheckedChanged += (s, e) =>
-            {
-                if (loading) return;
-                if (chkControl.Checked && !Ui.Ask(this, "Fernsteuerung erlauben?",
-                        "Ein gekoppeltes Handy kann dann den ganzen Bildschirm sehen und Maus und Tastatur bedienen – so, als säße jemand an diesem PC.\n\n" +
-                        "Vor jeder Sitzung fragt die App Fingerabdruck oder PIN und dein Entsperr-Passwort ab. Solange gesteuert wird, steht oben am Bildschirm eine Leiste mit „Beenden“.",
-                        "Erlauben"))
-                {
-                    loading = true; chkControl.Checked = false; loading = false;
-                    return;
-                }
-                Do(() => Call("cmd", "set", "control", chkControl.Checked));
-            };
-            Ui.Label(this, "Braucht das Entsperr-Passwort. Während einer Sitzung siehst du oben am Bildschirm, welches Handy steuert.", M, y + 32, CW, 20, Ui.FS, Ui.Dim);
-            y += 62;
-            chkAsk = Ui.Check(this, "Jede Sitzung hier am PC bestätigen (bei Gästen immer)", M, y, CW);
-            chkAsk.CheckedChanged += (s, e) => { if (!loading) Do(() => Call("cmd", "set", "ask", chkAsk.Checked)); };
-            y += 40;
-            lblSession = Ui.Label(this, "", M, y + 8, CW - 140, 22, null, Ui.Dim);
-            btnEndRemote = Ui.Button(this, "Beenden", W - M - 120, y, 120, Kind.Danger, (s, e) => Do(() => Call("cmd", "end-remote")));
-            y += 36 + 18;
             Ui.Rule(this, M, y, CW);
 
             // ---------- log
@@ -255,9 +228,6 @@ namespace FernSperre
                 bool remote = s.Bool("remote") == true, agent = s.Bool("agent") == true;
                 chkRemote.Checked = remote;
                 chkUnlock.Checked = s.Bool("unlock") == true;
-                chkControl.Checked = s.Bool("control") == true;
-                chkAsk.Checked = s.Bool("ask") == true;
-                chkAsk.Enabled = chkControl.Checked;
                 loading = false;
 
                 glyph.Color = remote ? Ui.Text : Ui.Mute;
@@ -287,7 +257,6 @@ namespace FernSperre
 
                 var sess = s["sessions"] as Dictionary<string, object>;
                 var seenMap = sess == null ? null : sess["seen"] as Dictionary<string, object>;
-                var ctl = sess == null ? null : sess["control"] as Dictionary<string, object>;
                 string sel = devs.SelectedItems.Count > 0 ? ((Dictionary<string, object>)devs.SelectedItems[0].Tag).Str("id") : null;
                 int top = devs.TopItem == null ? 0 : devs.TopItem.Index;
                 devs.BeginUpdate();
@@ -297,8 +266,7 @@ namespace FernSperre
                     string id = d.Str("id");
                     string last = d.Str("seen") ?? "–";
                     object so;
-                    if (ctl != null && ctl.Str("id") == id) last = "steuert gerade · " + ctl.Str("ip");
-                    else if (seenMap != null && seenMap.TryGetValue(id, out so) && (((Dictionary<string, object>)so).Long("ago") ?? 999) < 120)
+                    if (seenMap != null && seenMap.TryGetValue(id, out so) && (((Dictionary<string, object>)so).Long("ago") ?? 999) < 120)
                         last = "jetzt · " + ((Dictionary<string, object>)so).Str("ip");
                     string state = !remote ? "pausiert · " : d.Bool("expired") == true ? "abgelaufen · " : "";
                     string rights = state + d.Str("rights") + (d.Str("expires") != null ? " · bis " + d.Str("expires") : "");
@@ -310,10 +278,6 @@ namespace FernSperre
                 if (top > 0 && top < devs.Items.Count) devs.TopItem = devs.Items[top];
                 lblEmpty.Visible = devs.Items.Count == 0;
                 btnRevoke.Enabled = btnRights.Enabled = devs.SelectedItems.Count > 0;
-                lblSession.Text = ctl != null ? "Gerade steuert „" + ctl.Str("name") + "“ seit " + ctl.Str("since") + " Uhr (" + ctl.Str("ip") + ")."
-                                              : "Gerade steuert niemand diesen PC.";
-                lblSession.ForeColor = ctl != null ? Ui.Text : Ui.Dim;
-                btnEndRemote.Visible = ctl != null;
                 if (!periodic) log.Text = Call("cmd", "log").Str("text");
             }
             catch (Exception ex)
@@ -389,7 +353,7 @@ namespace FernSperre
                 }
                 y += 36 + 14;
             }
-            var note = Ui.Para(f, guest ? "Gäste entsperren nie und brauchen zum Fernsteuern deine Zustimmung hier am PC. Nach Ablauf wird das Handy automatisch entfernt."
+            var note = Ui.Para(f, guest ? "Gäste können nie entsperren und sehen keinen Verlauf. Nach Ablauf wird das Handy automatisch entfernt."
                                         : "Nach Ablauf bleibt das Handy gekoppelt, darf aber nichts mehr, bis du den Zugang hier verlängerst.",
                                32, y, 456, Ui.FS, Ui.Dim);
             y += note.Height + 20;
@@ -565,14 +529,14 @@ namespace FernSperre
         void SetPin()
         {
             int y;
-            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren und Fernsteuern per Handy. Die App fragt es jedes Mal ab, geprüft wird es hier am PC.", out y);
+            var f = Sheet("Entsperr-Passwort festlegen", "Dein eigenes Passwort fürs Entsperren per Handy (und für PC-Updates). Die App fragt es jedes Mal ab, geprüft wird es hier am PC.", out y);
             Ui.Label(f, "Neues Entsperr-Passwort, mindestens 6 Zeichen, nicht dein Windows-Passwort", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p1 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 14;
             Ui.Label(f, "Wiederholen", 32, y, 456, 20, Ui.FS, Ui.Dim);
             var p2 = Ui.Input(f, 32, y + 22, 456, true);
             y += 22 + 40 + 16;
-            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 werden Entsperren und Fernsteuern per Handy abgeschaltet. " +
+            var note = Ui.Para(f, "Schutz: nach 3 falschen Eingaben 5 Minuten Pause, nach 6 wird das Entsperren per Handy abgeschaltet. " +
                                   "Gespeichert wird nur ein Prüfwert (PBKDF2), nicht das Passwort selbst.", 32, y, 456, Ui.FS, Ui.Dim);
             y += note.Height + 22;
             var ok = Ui.Button(f, "Festlegen", 520 - 32 - 130, y, 130, Kind.Primary, null);

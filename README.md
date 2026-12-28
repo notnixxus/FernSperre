@@ -1,6 +1,6 @@
 # FernSperre
 
-Lock, unlock, wake up, shut down and remote-control a Windows PC from an Android phone.
+Lock, unlock, wake up and shut down a Windows PC from an Android phone, and see when it was on and what was done from the phone.
 
 I wanted to unlock my PC from the couch without walking over to it, and it grew from there. It's two pieces: a program that runs as a service on the PC (Windows 10/11) and an Android app (Android 11+). You pair them once and the phone talks to the PC directly over your network, encrypted. There's no cloud server, no account and nothing to pay for.
 
@@ -16,7 +16,7 @@ The UI of both the app and the PC program is in German. Where this README mentio
 
 Grab `FernSperre.exe` and the APK from the [latest release](https://github.com/notnixxus/FernSperre/releases/latest). Since 1.15 both of them can be updated from inside the app, so you only download them by hand once.
 
-Current version: PC 1.17.0, app 1.16. The app is currently published as the Alpha build (package `de.notnixxus.fernsperre.alpha`).
+Current version: PC 1.18.0, app 1.18. The app is currently published as the Alpha build (package `de.notnixxus.fernsperre.alpha`).
 
 It passes the automated tests and a full protocol test against the built-in test server. I haven't run this exact version on real hardware yet, so expect rough edges.
 
@@ -27,17 +27,16 @@ It passes the automated tests and a full protocol test against the built-in test
 - Restart or shut down with a 30 second countdown you can cancel.
 - Wake the PC with Wake-on-LAN when it's off (needs a LAN cable).
 - Start programs from the Start menu, with favorites.
-- List open windows and bring them to front, minimize, close or control them.
-- Remote control: see the screen on the phone and use it with touch and keyboard, roughly like AnyDesk.
+- List open windows and bring them to front, minimize or close them.
 - Timer: shut down or sleep after X minutes, when the network goes quiet (download done) or when a certain program exits.
 - Per-phone rights and time-limited guest access.
 - Emergency stop that cuts all remote access at once.
 - A history of when the PC was switched on, off, restarted or put to sleep, and of everything done from a phone.
 - Update the PC program and the app from the phone.
 
-On the PC side there's a management window (`Verwaltung`) for pairing phones, setting rights and passwords, pausing access, ending a remote session and reading the access log.
+On the PC side there's a management window (`Verwaltung`) for pairing phones, setting rights and passwords, pausing access and reading the log and history.
 
-Older versions (1.10.1 and 1.13 Alpha) also had file sharing, media/volume control, a system monitor and some tools. I removed all of that to keep the attack surface small. The old rights for those features get dropped automatically when you install the current version.
+Older versions also had file sharing, media/volume control, a system monitor, some tools (up to 1.13) and an AnyDesk-style remote control (up to 1.17). I removed all of that to keep the attack surface small. The old rights for those features get dropped automatically when you install the current version.
 
 ## Setup
 
@@ -75,32 +74,15 @@ That's it. Tap `Sperren` to lock, then `Entsperren` plus your unlock password to
 
 ### The app
 
-The app has four tabs:
+The app has five tabs:
 
-- `PC` shows whether the PC is locked and gives you the matching main button (`Sperren` or `Entsperren`), plus `Fernsteuern`, restart, shutdown and the timer. If the PC is off you get `PC starten` instead. Update notices show up here too.
+- `PC` shows whether the PC is locked and gives you the matching main button (`Sperren` or `Entsperren`), plus restart, shutdown and the timer. If the PC is off you get `PC starten` instead. Update notices show up here too.
 - `Programme` lists everything from the Start menu.
-- `Fenster` lists open windows. `Steuern` on a window brings it to the front and starts remote control on it.
+- `Fenster` lists open windows, with buttons to bring one to the front, minimize or close it.
+- `Verlauf` is the history: when the PC was switched on, off, restarted or went to sleep, and everything done from a phone. Filter by `An / Aus` or `Handy` and look back 7, 30 or 90 days. Guests don't get this tab.
 - `Optionen` has the PC profiles and addresses, Wake-on-LAN status, this phone's rights, the paired devices, the emergency stop, the PC version with its update button, and unpairing.
 
 Anything the phone isn't allowed to do is hidden. The app locks itself and asks for fingerprint/PIN when opened and at least every 2 minutes.
-
-### Remote control
-
-Remote control is off by default. Turn on `Fernsteuerung` in the management window first (requires an unlock password). Then, while the PC is unlocked, tap `Fernsteuern` and enter the unlock password. The PC shows a red banner with the phone's name and a button to end the session.
-
-| Gesture | On the PC |
-|---|---|
-| Tap | Left click (double tap = double click) |
-| Long press | Right click |
-| Long press and drag | Drag with the left button held |
-| One-finger swipe | Scroll |
-| Two fingers | Zoom and pan the picture |
-
-The top bar has the keyboard, a row of special keys (Ctrl, Alt, Shift, Win, Esc, arrows, F1–F12 and so on), a monitor switch and a quality setting. Use `Schnell` on slow connections. A hardware keyboard on the phone works too.
-
-The session ends when the app goes to the background, the PC gets locked, access is revoked, the connection drops for 30 seconds or nobody touches anything for 10 minutes. Held keys and mouse buttons are always released.
-
-Remote control runs with normal user rights, never as SYSTEM. That's intentional, but it means you can't click into elevated (admin) windows, UAC prompts, Ctrl+Alt+Del or the lock screen. The app tells you when a UAC prompt is in the way.
 
 ### Wake-on-LAN
 
@@ -121,12 +103,11 @@ This doesn't work from outside your network, because Tailscale isn't running whi
 The parts worth knowing:
 
 - `Fernzugriff` (top right) is the master switch for remote access.
-- `Alle pausieren` and `Notfall-Stopp` do the same thing: access off, running remote session ended, timers and scheduled shutdowns cancelled. Turn it back on with `Fernzugriff`.
-- `Rechte…` (or double-click a phone) sets what a phone may do: lock, unlock, power and timer, programs, windows, remote control. You can also limit how long access lasts and pause it after a period of inactivity.
-- `Gast koppeln…` pairs a guest with chosen rights and a time limit. Guests can never unlock, need someone at the PC to approve remote control, and are removed when they expire.
-- `Jede Sitzung hier am PC bestätigen` makes the PC ask before every remote session. No answer within 20 seconds counts as no.
+- `Alle pausieren` and `Notfall-Stopp` do the same thing: access off, timers and scheduled shutdowns cancelled. Turn it back on with `Fernzugriff`.
+- `Rechte…` (or double-click a phone) sets what a phone may do: lock, unlock, power and timer, programs, windows. You can also limit how long access lasts and pause it after a period of inactivity.
+- `Gast koppeln…` pairs a guest with chosen rights and a time limit. Guests can never unlock, don't see the history, and are removed when they expire.
 - Remove a lost phone and it's locked out immediately.
-- `Verlauf…` opens the history: when the PC was turned on, shut down, restarted, went to sleep or wasn't shut down cleanly, plus every action from a phone (lock, unlock, rejected passwords, programs, windows, shutdown requests, timers, remote sessions, updates). You can filter by on/off or phone and look back 7, 30 or 90 days.
+- `Verlauf…` opens the same history as the app: when the PC was turned on, shut down, restarted, went to sleep or wasn't shut down cleanly, plus every action from a phone (lock, unlock, rejected passwords, programs, windows, shutdown requests, timers, updates). You can filter by on/off or phone and look back 7, 30 or 90 days.
 
 The on/off part comes from the Windows event log, so it also covers the time before FernSperre was installed and doesn't care whether the PC was shut down from the phone or the start menu. Phone actions are kept in `C:\ProgramData\FernSperre\verlauf.txt`. With Fast Startup turned on, Windows logs a shutdown as hibernation, which the history tries to sort out; a pressed power button or power cut shows up as "Nicht sauber aus" at the next start.
 
@@ -166,7 +147,7 @@ Network:
 Unlocking:
 
 - The phone never sees the Windows password, only its own unlock password.
-- 3 wrong unlock passwords give a 5 minute pause, 6 turn off unlocking and remote control until re-enabled on the PC. Remote control and PC updates share the same counter.
+- 3 wrong unlock passwords give a 5 minute pause, 6 turn off unlocking until re-enabled on the PC. PC updates share the same counter.
 - Storing the Windows password allows 3 tries per 10 minutes, to stay well below Windows' account lockout.
 - If Windows rejects the stored password while unlocking (e.g. you changed it), unlocking is switched off right away so it can't lock your account.
 - The credential provider only takes orders from the real service, only acts when its session is actually locked and belongs to the stored account, and the service checks that it's talking to the real `LogonUI.exe` of that session.
@@ -177,7 +158,7 @@ PC:
 - Anything that changes rights (pairing, passwords, removing phones) needs admin rights.
 - The service, tray program, management window and credential provider talk over named pipes and check who's on the other end.
 - "Open program" only means Start menu entries, no arbitrary commands.
-- Remote control needs fingerprint/PIN on the phone plus the unlock password every time. Each session has its own ECDH keys bound to the pairing, messages are AES-256-CTR + HMAC with sequence numbers, and anything forged or replayed kills the session. One phone at a time, always with a visible banner on the PC, logged at start and end.
+- The history only goes to the owner's phones, never to guests, and only covers the last 90 days.
 - Wake-on-LAN packets carry no secret. Anyone on your LAN could wake the PC, but that's all they get.
 
 Phone:
@@ -202,7 +183,6 @@ flowchart LR
     end
     GH["GitHub release"]
     APP -- "AES-256 + HMAC, TCP 47811" --> SVC
-    APP -. "remote control, own session keys" .-> SVC
     SVC -- "pipe" --> AGT
     SVC -- "pipe" --> CP
     ADM -- "pipe" --> SVC
@@ -211,10 +191,10 @@ flowchart LR
 
 - The service (`pc/Service.cs`, `pc/Core.cs`) runs as SYSTEM, holds the secrets and checks every request. Rights are decided in one place, `pc/Access.cs`, and checked before and after each command.
 - The tray program (`pc/Agent.cs`) runs in the user's session and only does what the service tells it: start programs, handle windows, show notices.
-- Remote control (`pc/Remote*.cs`) starts with an encrypted `remote-open` request. The service hands out a one-time ticket, opens a randomly named pipe that only the real tray program may connect to, and passes through only input and picture messages. The tray program sends changed 64×64 tiles as JPEG and replays input with `SendInput`.
 - The credential provider (`cp/FernSperreCP.cpp`) gets user, SID and password from the service when unlocking and hands them to Windows.
 - `pc/Setup.cs` and `pc/SelfUpdate.cs` handle install, uninstall and self-update. Everything, including the DLL and the APK, ships as one exe.
-- The app (`android/`) is a WebView UI (`assets/index.html`) with Java underneath: `Proto` for the protocol, `KeyVault` for keys, `RemoteActivity`/`RemoteChannel` for remote control, `Updater` and `Wake`.
+- `pc/Verlauf.cs` builds the history from the Windows event log (System) and `verlauf.txt`, where the service notes every phone action.
+- The app (`android/`) is a WebView UI (`assets/index.html`) with Java underneath: `Proto` for the protocol, `KeyVault` for keys, `Updater` and `Wake`.
 
 ## Troubleshooting
 
@@ -226,9 +206,7 @@ flowchart LR
 - **Unlock does nothing:** restart the PC once, turn off "only Windows Hello", check the Event Viewer.
 - **Wake-on-LAN does nothing:** check cable, same Wi-Fi and "start computer" in the router. Disabling Windows Fast Startup helps on some PCs.
 - **Can't close a window / clicks don't arrive:** the program runs as admin, and normal-rights programs can't touch it.
-- **No `Fernsteuern` button:** the PC must be unlocked, remote control allowed and an unlock password set.
-- **Remote control says the tray program is missing:** sign out and back in, or restart.
-- **Remote control is laggy:** switch to `Schnell`.
+- **History shows no on/off entries:** the service reads them from the Windows event log (System). If that log was cleared or is very small, older entries are gone.
 - **Access denied:** the phone was removed on the PC. Unpair and pair again.
 - **No PC update offered:** the PC needs 1.15+, and the release must be the latest non-pre-release with both files and a higher tag.
 - **No app update offered:** the app needs 1.15+ (see the 1.13 note above), and the PC only offers its own variant (regular or Alpha).
@@ -271,7 +249,7 @@ About signing: the regular app (`release` build type) needs your own keystore co
 
 ## Tests
 
-- `test/TestClient.java` runs the real app protocol code against the built-in test server: pairing, encryption, forged responses, lock, unlock password and lockout, programs, windows, shutdown and cancel, Wake-on-LAN, app update and PC update.
+- `test/TestClient.java` runs the real app protocol code against the built-in test server: pairing, encryption, forged responses, lock, unlock password and lockout, programs, windows, shutdown and cancel, Wake-on-LAN, history, app update and PC update.
 - `test/AccessTests.cs`, `test/UpdateTests.cs`, `test/VerlaufTests.cs` and `test/CoreTests.cs` cover rights, guests, the update checks and the history. Run them with `powershell -File test\alpha.ps1`.
 - `test/cp_harness.cpp` loads the credential provider the same way Windows does.
 - `test/make-preview.ps1` builds `test/ui-vorschau.html`, the real app UI with a fake PC behind it. Use anchors like `#gesperrt`, `#fenster` or `#pcupdate` to jump to a state.
@@ -301,7 +279,7 @@ docs/bilder/   screenshots
 - Windows 10/11 x64 and Android 11+ only.
 - After a reboot someone has to sign in at the PC once before phone unlock works.
 - Wake-on-LAN needs a cable and only works from the same network.
-- No control over admin windows, UAC, Ctrl+Alt+Del or the lock screen during remote control. No sound or file transfer either.
+- No remote control of the screen any more (removed in 1.18). Use AnyDesk, RustDesk or similar if you need that.
 - Sleep via the timer can be flaky on laptops with Modern Standby.
 - No push notifications while the app is closed. That would need a server, and I didn't want one.
 - "Only allow Windows Hello sign-in" has to be off.

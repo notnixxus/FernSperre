@@ -8,7 +8,7 @@ namespace FernSperre
     static class Access
     {
         // what phones paired before rights existed may do
-        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows", "control" };
+        static readonly string[] Legacy = { "lock", "unlock", "power", "apps", "windows" };
         public static readonly string[] Names = Legacy;
 
         /// Guest: chosen rights (never unlock), ends after `hours` (0 = 1 day at most, guests always end) and after 10 idle minutes.
@@ -53,7 +53,7 @@ namespace FernSperre
                 case "timer": case "timer-cancel": case "procs": return Granted(d, "power"); // procs: program list for the timer
                 case "launch": case "apps": return Granted(d, "apps");
                 case "windows": case "focus": case "minimize": case "close": return Granted(d, "windows");
-                case "remote-open": case "ask-remote": return Granted(d, "control") && Store.S.ControlOn;
+                case "verlauf": return !d.Guest; // the owner's phones only: it also lists what other phones did
                 default: return false;
             }
         }
@@ -69,7 +69,6 @@ namespace FernSperre
             long now = K.NowMs();
             if (Store.S.AccessVersion != req.Str("accessVersion") || (req.Long("deadline") ?? 0) <= now) return false;
             string op = req.Str("op");
-            if (op == "ask-remote" && locked != false) return false;
             var d = Store.S.Devices.FirstOrDefault(x => x.Id == req.Str("deviceId"));
             return d != null && Allowed(d, op, now);
         }

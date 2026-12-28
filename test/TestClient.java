@@ -96,6 +96,11 @@ public class TestClient {
         check(lock.contains("Test: würde sperren"), "Sperren (Testmodus)");
 
         // PC self-update: offer comes from GitHub (may fail without network), installing never happens in test mode
+        String vl = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"verlauf\",\"days\":7}", null);
+        check(vl.contains("\"ok\":true") && vl.contains("Programm geöffnet") && vl.contains("PC gesperrt") && vl.contains("\"days\":7"),
+              "Verlauf zeigt die Handy-Aktionen: " + (vl.split("\"kind\"").length - 1) + " Einträge");
+        String ro = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"remote-open\"}", null);
+        check(ro.contains("\"ok\":false"), "Fernsteuerung gibt es nicht mehr: " + ro);
         String pui = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"pc-update-info\"}", null);
         check(pui.contains("\"current\":\"") && pui.contains("\"ok\":true"), "PC-Update: Version und Angebot abgefragt: " + pui.replaceAll("\"notes\":\"[^\"]*\"", "\"notes\":…"));
         String pu = Proto.call(hosts, p.deviceId, k, "{\"cmd\":\"pc-update\",\"tag\":\"v99.0.0\"}", null);

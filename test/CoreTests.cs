@@ -24,7 +24,6 @@ namespace FernSperre
             public void Notify(string text) { }
             public string Unlock(Cred c) { throw new NotSupportedException(); }
             public string Sleep() { throw new NotSupportedException(); }
-            public Stream RemoteAgent(string deviceName, out string err) { err = "test"; return null; }
             public string Power(string action, int delay, string comment)
             {
                 return action == "cancel" ? CancelError : null;

@@ -21,7 +21,7 @@ namespace FernSperre
         public long GuestUntil { get; set; }  // epoch ms, 0 = no end; afterwards the phone can do nothing until changed at the PC
         public int IdleMinutes { get; set; }  // access ends after this many minutes without a command, 0 = never
         public long LastAction { get; set; }
-        public bool Guest { get; set; }       // guest access: never unlock, remote control only with consent at the PC
+        public bool Guest { get; set; }       // guest access: never unlock, ends on its own
         public long CreatedMs { get; set; }
         internal long ActiveAt; // short-lived indicator, never restored on restart
         // read once from the 1.12 test build (branch claude/erweiterungen), moved into Rights/GuestUntil on load
@@ -32,18 +32,17 @@ namespace FernSperre
     /// Display names and helpers on top of Access (which stores and checks the rights).
     static class Perm
     {
-        public const string Lock = "lock", Unlock = "unlock", Power = "power", Apps = "apps", Windows = "windows",
-                            Control = "control";
+        public const string Lock = "lock", Unlock = "unlock", Power = "power", Apps = "apps", Windows = "windows";
         public static string[] All { get { return Access.Names; } }
         public static readonly Dictionary<string, string> Names = new Dictionary<string, string>
         {
             { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Herunterfahren, Neustart, Timer" },
-            { Apps, "Programme öffnen" }, { Windows, "Fenster steuern" }, { Control, "Fernsteuerung" }
+            { Apps, "Programme öffnen" }, { Windows, "Fenster steuern" }
         };
         public static readonly Dictionary<string, string> Short = new Dictionary<string, string>
         {
             { Lock, "Sperren" }, { Unlock, "Entsperren" }, { Power, "Ausschalten" }, { Apps, "Programme" },
-            { Windows, "Fenster" }, { Control, "Fernsteuerung" }
+            { Windows, "Fenster" }
         };
         public static readonly string[] GuestDefault = { Lock };
 
@@ -91,8 +90,6 @@ namespace FernSperre
         public bool RemoteEnabled { get; set; }
         internal string AccessVersion = Guid.NewGuid().ToString("N");
         public bool UnlockEnabled { get; set; }
-        public bool ControlOn { get; set; } // remote control of the whole PC allowed (Verwaltung, off by default)
-        public bool ControlAsk { get; set; } // every remote-control session has to be allowed at the PC (guests: always)
         public Cred Cred { get; set; }
         public List<Device> Devices { get; set; }
         // own unlock password (PBKDF2-SHA256), asked by the app before every unlock
@@ -142,7 +139,7 @@ namespace FernSperre
                     if (d.Expires > 0 && d.GuestUntil == 0) d.GuestUntil = d.Expires;
                     if (d.Guest && d.Rights != null) d.Rights = d.Rights.Where(x => x != Perm.Unlock).ToArray();
                     d.Perms = null; d.Expires = 0;
-                    if (d.Rights != null) d.Rights = d.Rights.Where(x => Access.Names.Contains(x)).ToArray(); // media, system, tools, share are gone
+                    if (d.Rights != null) d.Rights = d.Rights.Where(x => Access.Names.Contains(x)).ToArray(); // media, system, tools, share, control (remote control) are gone
                 }
                 if (string.IsNullOrEmpty(S.PcId)) S.PcId = Crypto.Hex(Crypto.Rand(16));
                 Save();

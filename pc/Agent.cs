@@ -188,7 +188,7 @@ namespace FernSperre
         {
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             var menu = new ContextMenuStrip { Renderer = new DarkMenu(), BackColor = Ui.Panel, ForeColor = Ui.Text, ShowImageMargin = false, Font = Ui.F };
-            var head = new ToolStripMenuItem("FernSperre – Fernsteuerung bereit") { Enabled = false };
+            var head = new ToolStripMenuItem("FernSperre – bereit") { Enabled = false };
             menu.Items.Add(head);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Verwaltung öffnen (Admin)…", null, (s, e) => Program.OpenAdmin());
@@ -230,9 +230,6 @@ namespace FernSperre
                                 ui.Post(_ => icon.ShowBalloonTip(6000, "FernSperre", text, ToolTipIcon.Info), null);
                                 res = Json.Ok();
                             }
-                            else if (req.Str("op") == "remote-start") res = RemoteAgent.Start(req.Str("pipe"), req.Str("device"), ui);
-                            else if (req.Str("op") == "ask-remote")
-                                res = ConsentForm.Ask(ui, req.Str("device") ?? "?", req.Bool("guest") == true, (int)(req.Long("seconds") ?? 20));
                             else res = AgentOps.Handle(req);
                             Msg.Write(p, Json.Write(res));
                         }
@@ -280,71 +277,6 @@ namespace FernSperre
         }
     }
 
-    /// "May this phone control the PC?" at the PC. Without an answer it is a no; Enter and Esc mean no as well,
-    /// so a key pressed by chance never lets anybody in.
-    class ConsentForm : Form
-    {
-        int answer; // 0 none, 1 yes, 2 no
-        int left;
-        readonly Label countdown;
-        readonly System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 1000 };
-
-        ConsentForm(string device, bool guest, int seconds)
-        {
-            const int W = 470, M = 28;
-            left = seconds;
-            Ui.Style(this, "FernSperre – Fernsteuerung erlauben?", W, 100);
-            MinimizeBox = false;
-            TopMost = true;
-            ShowInTaskbar = true;
-            int y = 22;
-            Ui.Label(this, "Fernsteuerung erlauben?", M, y, W - 2 * M, 30, Ui.FT);
-            y += 38;
-            var p = Ui.Para(this, "„" + device + "“" + (guest ? " (Gastzugang)" : "") + " möchte diesen PC fernsteuern: den Bildschirm sehen " +
-                                  "und Maus und Tastatur bedienen.", M, y, W - 2 * M, Ui.F, Ui.Text);
-            y += p.Height + 10;
-            var q = Ui.Para(this, "Nur erlauben, wenn du das gerade selbst angestoßen hast oder die Person kennst. " +
-                                  "Beenden kannst du jederzeit über die Leiste oben am Bildschirm.", M, y, W - 2 * M, Ui.FS, Ui.Dim);
-            y += q.Height + 14;
-            countdown = Ui.Label(this, "", M, y, W - 2 * M, 20, Ui.FS, Ui.Dim);
-            y += 34;
-            var no = Ui.Button(this, "Ablehnen", W - M - 130 - 10 - 130, y, 130, Kind.Normal, (s, e) => { answer = 2; Close(); });
-            Ui.Button(this, "Erlauben", W - M - 130, y, 130, Kind.Primary, (s, e) => { answer = 1; Close(); });
-            AcceptButton = no;
-            CancelButton = no;
-            ClientSize = new Size(W, y + 36 + 22);
-            Shown += (s, e) => { no.Focus(); Activate(); };
-            t.Tick += (s, e) => { if (--left <= 0) Close(); else Count(); };
-            Count();
-            t.Start();
-            FormClosed += (s, e) => t.Dispose();
-        }
-
-        void Count() { countdown.Text = "Ohne Antwort wird in " + left + " Sekunden abgelehnt."; }
-
-        public static Dictionary<string, object> Ask(SynchronizationContext ui, string device, bool guest, int seconds)
-        {
-            seconds = Math.Max(5, Math.Min(seconds, 25));
-            var done = new ManualResetEventSlim();
-            int result = 0;
-            ConsentForm form = null;
-            ui.Post(_ =>
-            {
-                try
-                {
-                    form = new ConsentForm(device, guest, seconds);
-                    form.FormClosed += (s, e) => { result = form.answer; done.Set(); };
-                    form.Show();
-                    form.Activate();
-                }
-                catch { done.Set(); }
-            }, null);
-            if (!done.Wait((seconds + 2) * 1000))
-                ui.Post(_ => { try { if (form != null) form.Close(); } catch { } }, null);
-            return Json.Ok("allow", result == 1, "timeout", result == 0);
-        }
-    }
-
     /// Console test mode: same network code, local agent, no service, no unlock.
     class TestHost : IHost
     {
@@ -352,35 +284,12 @@ namespace FernSperre
         public bool AgentAvailable { get { return true; } }
         public Dictionary<string, object> AgentCall(Dictionary<string, object> req, int timeoutMs)
         {
-            if (req.Str("op") == "ask-remote") { Log.W("[Test] Frage am PC: „" + req.Str("device") + "“ darf fernsteuern – automatisch ja"); return Json.Ok("allow", true); }
             return AgentOps.Handle(req);
         }
         public void Notify(string text) { Log.W("[Hinweis] " + text); }
         public bool? Locked() { return Native.SessionLocked(Native.ConsoleSession()); }
         public string Unlock(Cred c) { return null; }
 
-        /// In-process agent over a private pipe: real pictures, but no mouse or keyboard input.
-        public Stream RemoteAgent(string deviceName, out string err)
-        {
-            err = null;
-            string name = K.RemotePipe + ".test." + Crypto.Hex(Crypto.Rand(8));
-            var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-            var t = new Thread(() =>
-            {
-                try
-                {
-                    using (var c = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
-                    {
-                        c.Connect(5000);
-                        new RemoteAgent(c, deviceName, null, true).Run();
-                    }
-                }
-                catch (Exception ex) { Log.W("[Test] Fernsteuerung: " + ex.Message); }
-            }) { IsBackground = true };
-            t.Start();
-            if (!server.WaitForConnectionAsync().Wait(8000)) { server.Dispose(); err = "Test-Agent meldet sich nicht."; return null; }
-            return server;
-        }
         public string Sleep() { Log.W("[Test] würde in den Energiesparmodus gehen"); return null; }
         bool testPowerPending;
         public string Power(string action, int delaySec, string comment)
